@@ -720,7 +720,7 @@ function defaultCfg(){
    tamaño de letra (preferencia solo de pantalla, por dispositivo). No son
    parte de la configuración de productos: no se comparten con el texto
    QUESIHELPER-CONFIG:. */
-let S={cfg:defaultCfg(),history:[],draft:null,prefs:{sucursal:"",turno:"",welcomeAsked:false,fontSize:"normal",hechoPor:""}};
+let S={cfg:defaultCfg(),history:[],draft:null,prefs:{sucursal:"Filadelfia",turno:"Matutino",fontSize:"normal",hechoPor:""}};
 let ui={view:"count",part:1,histId:null,cfgTab:"general",cfgSearch:""};
 function load(){
   try{
@@ -732,7 +732,7 @@ function load(){
         if(d.cfgTs) S.cfgTs=d.cfgTs;
         if(Array.isArray(d.history)) S.history=d.history;
         if(d.draft) S.draft=d.draft;
-        if(d.prefs){ S.prefs.sucursal=d.prefs.sucursal||""; S.prefs.turno=d.prefs.turno||""; S.prefs.welcomeAsked=!!d.prefs.welcomeAsked; S.prefs.hechoPor=d.prefs.hechoPor||""; const fs=["chico","normal","grande","muygrande"]; S.prefs.fontSize=fs.includes(d.prefs.fontSize)?d.prefs.fontSize:"normal"; }
+        if(d.prefs){ S.prefs.sucursal=d.prefs.sucursal||"Filadelfia"; S.prefs.turno=d.prefs.turno||"Matutino"; S.prefs.hechoPor=d.prefs.hechoPor||""; const fs=["chico","normal","grande","muygrande"]; S.prefs.fontSize=fs.includes(d.prefs.fontSize)?d.prefs.fontSize:"normal"; }
       }
     }
   }catch(e){}
@@ -852,31 +852,10 @@ function printSheetNative(){
     window.print();
   }
 }
-/* Bienvenida la primera vez: al abrir la app, si la sucursal o el turno
-   todavía no se han guardado, pide los dos en un modal. Se guardan en
-   S.prefs como siempre y prellenan el inventario nuevo. Con "Más tarde"
-   (o tocando fuera de la tarjeta) se cierra y ya no vuelve a salir en las
-   siguientes cargas: se marca welcomeAsked y queda guardado. Guardar
-   también marca welcomeAsked, así la pregunta es una sola vez aunque se
-   deje un campo vacío. */
-function prefsMissing(){ return !S.prefs.sucursal||!S.prefs.turno; }
-function maybeShowWelcome(){
-  if(S.prefs.welcomeAsked||!prefsMissing()) return;
-  document.getElementById("w-sucursal").value=S.prefs.sucursal||"";
-  document.getElementById("w-turno").value=S.prefs.turno||"";
-  document.getElementById("welcome").hidden=false;
-}
-function closeWelcome(){ document.getElementById("welcome").hidden=true; }
-function saveWelcome(){
-  const suc=document.getElementById("w-sucursal").value.trim();
-  const tur=document.getElementById("w-turno").value.trim();
-  if(suc) S.prefs.sucursal=suc;
-  if(tur) S.prefs.turno=tur;
-  S.prefs.welcomeAsked=true; save(); closeWelcome();
-  if(S.prefs.sucursal||S.prefs.turno) toast("Sucursal y turno guardados");
-  renderCount();
-}
-function skipWelcome(){ S.prefs.welcomeAsked=true; save(); closeWelcome(); }
+/* La sucursal y el turno ya no se piden al abrir: vienen por defecto
+   (Filadelfia / Matutino) para todos y se cambian en Configuración o
+   en el encabezado de cada inventario. Al iniciar sesión, la sucursal
+   del perfil manda (la cuenta queda amarrada a su sucursal). */
 function newDraft(){
   const now=new Date();
   return {header:{sucursal:"",turno:"",fecha:isoDate(now),hora:hhmm(now),hechoPor:""},parts:{"1":{},"2":{}},kardex:{},flavors:{},dev:{},devmer:{},createdAt:Date.now()};
@@ -2440,7 +2419,7 @@ function renderSyncStatus(){
 function renderConfigIfVisible(){ if(ui.view==="config") renderConfig(); }
 function syncStatusText(){
   if(!sbReady()) return "La librería de sincronización no cargó (¿sin internet?). La app sigue funcionando local.";
-  if(!syncUser) return "Sin sesión: tus inventarios solo están en este teléfono.";
+  if(!syncUser) return "Sin sesión: inicia sesión para sincronizar.";
   if(syncStatus==="syncing") return "Sincronizando…";
   if(syncStatus==="offline") return "Sin conexión: se sincronizará cuando haya internet.";
   if(syncStatus==="needbranch") return "Configura tu sucursal en Configuración para sincronizar.";
@@ -2450,7 +2429,7 @@ function syncStatusText(){
 }
 function syncSectionHtml(){
   let h='<h3 class="sec">Sincronización</h3><div class="card">'
-    +'<p class="muted">Con la cuenta de la sucursal, los inventarios se comparten en tiempo real entre los teléfonos del equipo. Sin sesión, todo sigue funcionando local en este teléfono.</p>'
+    +'<p class="muted">Con la cuenta de la sucursal, los inventarios se comparten en tiempo real entre los teléfonos del equipo. El inicio de sesión es obligatorio para usar la app.</p>'
     +'<p class="note" id="sync-status">'+esc(syncStatusText())+'</p>';
   if(!sbReady()){ h+='</div>'; return h; }
   if(!syncUser){
@@ -2460,7 +2439,7 @@ function syncSectionHtml(){
       +'<div class="row" style="margin-top:10px"><button class="btn primary" id="btn-sync-submit">Iniciar sesión</button></div>'
       +'<p class="note" style="margin-top:8px">Tu gerente te da el usuario y la contraseña de la sucursal.</p>';
   } else {
-    h+='<p class="muted">Sesión: <b>'+esc(syncUserLabel()||syncName()||"")+'</b></p>'
+    h+='<p class="muted">Sesión: <b>'+esc(syncUserLabel()||syncName()||"")+'</b>'+(syncBranch()?' · Sucursal: <b>'+esc(syncBranch())+'</b>':"")+'</p>'
       +'<div class="row"><button class="btn secondary" id="btn-sync-now">Sincronizar ahora</button><button class="btn ghost" id="btn-sync-signout">Cerrar sesión</button></div>';
   }
   h+='</div>';
@@ -2702,13 +2681,13 @@ function syncSubscribe(){
     })
     .subscribe();
 }
-async function syncSignIn(){
-  const userRaw=(document.getElementById("sync-user")||{}).value||"";
-  const pass=(document.getElementById("sync-pass")||{}).value||"";
+async function syncSignIn(userRaw,pass,btn){
+  if(userRaw===undefined) userRaw=(document.getElementById("sync-user")||{}).value||"";
+  if(pass===undefined) pass=(document.getElementById("sync-pass")||{}).value||"";
   if(!userRaw||!pass){ toast("Escribe usuario y contraseña"); return; }
   const email=syncEmailFromUser(userRaw);
   if(!email){ toast("Escribe un usuario válido"); return; }
-  const btn=document.getElementById("btn-sync-submit");
+  if(!btn) btn=document.getElementById("btn-sync-submit");
   if(btn){ btn.disabled=true; btn.textContent="Un momento…"; }
   try{
     const {data,error}=await sb().auth.signInWithPassword({email:email,password:pass});
@@ -2719,9 +2698,14 @@ async function syncSignIn(){
     else if(syncProfile&&syncProfile.name){ syncProfile.id=syncUser.id; syncProfile.email=email; }
     else { syncProfile={id:syncUser.id,email:email,name:"",branch:syncBranch()}; }
     saveSyncProfile();
+    /* La sucursal del perfil manda: la cuenta queda amarrada a su
+       sucursal, así el encabezado y la sincronización siempre usan la
+       que corresponde (evita errores al asignar sucursales). */
+    if(syncProfile&&syncProfile.branch){ S.prefs.sucursal=syncProfile.branch; save(); }
     await syncEnsureProfileRow();
     await syncReconcile();
     syncSubscribe();
+    hideLoginGate();
     toast("Sesión iniciada — sincronizando");
     renderConfig();
   }catch(e){ toast("No se pudo iniciar sesión: "+(e.message||e)); if(btn){ btn.disabled=false; btn.textContent="Iniciar sesión"; } }
@@ -2733,6 +2717,25 @@ async function syncSignOut(){
   syncStatus="off";
   toast("Sesión cerrada");
   renderConfig();
+  showLoginGate();
+}
+/* Pantalla de inicio de sesión obligatoria: al abrir la app sin sesión
+   (y con Supabase disponible) se muestra a pantalla completa; solo se
+   quita al iniciar sesión. Si la librería de Supabase no cargó (sin
+   internet), no se puede iniciar sesión y la app sigue en modo local. */
+function showLoginGate(){
+  if(!sbReady()) return;
+  const g=document.getElementById("login-gate");
+  if(g) g.hidden=false;
+}
+function hideLoginGate(){
+  const g=document.getElementById("login-gate");
+  if(g) g.hidden=true;
+}
+function gateSignIn(){
+  const u=(document.getElementById("gate-user")||{}).value||"";
+  const p=(document.getElementById("gate-pass")||{}).value||"";
+  syncSignIn(u,p,document.getElementById("btn-gate-login"));
 }
 async function initSync(){
   syncLoadProfile();
@@ -2743,17 +2746,20 @@ async function initSync(){
       if(event==="SIGNED_OUT"){
         syncUser=null; syncUnsubscribe(); syncStatus="off";
         renderConfigIfVisible();
+        showLoginGate();
       }
     });
     const {data}=await client.auth.getSession();
     if(data&&data.session&&data.session.user){
       syncUser=data.session.user;
       const {data:prof}=await client.from("profiles").select("*").eq("id",syncUser.id).maybeSingle();
-      if(prof){ syncProfile={id:prof.id,email:prof.email,name:prof.name,branch:prof.branch}; saveSyncProfile(); }
+      if(prof){ syncProfile={id:prof.id,email:prof.email,name:prof.name,branch:prof.branch}; saveSyncProfile(); if(prof.branch){ S.prefs.sucursal=prof.branch; save(); } }
       else if(syncProfile&&!syncProfile.id){ syncProfile.id=syncUser.id; saveSyncProfile(); }
       await syncEnsureProfileRow();
       await syncReconcile();
       syncSubscribe();
+    } else {
+      showLoginGate();
     }
   }catch(e){ syncStatus="offline"; console.warn("initSync",e); }
 }
@@ -2763,9 +2769,18 @@ window.addEventListener("online",()=>{ if(syncUser) syncReconcile(); });
 load();
 applyFontSize();
 show("count");
-document.getElementById("btn-welcome-save").addEventListener("click",saveWelcome);
-document.getElementById("btn-welcome-later").addEventListener("click",skipWelcome);
-document.getElementById("welcome").addEventListener("click",e=>{ if(e.target.id==="welcome") skipWelcome(); });
-maybeShowWelcome();
+document.getElementById("btn-gate-login").addEventListener("click",gateSignIn);
+document.getElementById("btn-gate-eye").addEventListener("click",()=>{
+  const pi=document.getElementById("gate-pass");
+  if(!pi) return;
+  const show=pi.type==="password";
+  pi.type=show?"text":"password";
+  document.getElementById("btn-gate-eye").textContent=show?"Ocultar":"Ver";
+});
+["gate-user","gate-pass"].forEach(id=>{
+  document.getElementById(id).addEventListener("keydown",e=>{
+    if(e.key==="Enter"){ e.preventDefault(); gateSignIn(); }
+  });
+});
 initSync();
-window.QH={get S(){return S;},scrollPos,PRODUCTS,SECTIONS,FLAVORS,RECIPES,DEFAULT_RECIPES,EXPLOSION_PRODUCTS,partTotal,invTotal,difOf,fmt,defaultCfg,sheetText,show,renderCount,renderSheet,renderHistory,renderConfig,flavorTotal,flavorPartTotal,flavorCellValue,tortillaPerBox,boxesPartTotal,partHasFlavors,bagTypesOf,boxesFlavorPart,partialFlavorPart,partialsOfTypePart,vaciasPart,vaciasTotal,printSheetHtml,renderPrintSheet,exportCfgText,importCfg,shareCfg,cleanCfg,cleanRecipes,recipesOf,explosionTotals,explosionOf,explosionBreakdown,sectionStops,nearestStop,updateThumb,maxScroll,b64encode,b64decode,compatCfg,compatDraftCanelo,maybeShowWelcome,saveWelcome,skipWelcome,prefsMissing,normText,applyCfgSearch,hasCapPrintSheet,printSheetNative,FONT_SIZES,applyFontSize,updateCountHeadTop,editHist,draftHasData,migrateCaneloRecord,sbReady,syncStatusText,syncSectionHtml,mergeRemoteRows,syncReconcile,syncPushRecord,syncDeleteRecord,syncSignIn,syncSignOut,initSync,saveToHistory,stableStr,touchCfg,syncPushConfig,syncPullConfig,applyRemoteConfig,syncEmailFromUser,syncUserLabel};
+window.QH={get S(){return S;},scrollPos,PRODUCTS,SECTIONS,FLAVORS,RECIPES,DEFAULT_RECIPES,EXPLOSION_PRODUCTS,partTotal,invTotal,difOf,fmt,defaultCfg,sheetText,show,renderCount,renderSheet,renderHistory,renderConfig,flavorTotal,flavorPartTotal,flavorCellValue,tortillaPerBox,boxesPartTotal,partHasFlavors,bagTypesOf,boxesFlavorPart,partialFlavorPart,partialsOfTypePart,vaciasPart,vaciasTotal,printSheetHtml,renderPrintSheet,exportCfgText,importCfg,shareCfg,cleanCfg,cleanRecipes,recipesOf,explosionTotals,explosionOf,explosionBreakdown,sectionStops,nearestStop,updateThumb,maxScroll,b64encode,b64decode,compatCfg,compatDraftCanelo,normText,applyCfgSearch,hasCapPrintSheet,printSheetNative,FONT_SIZES,applyFontSize,updateCountHeadTop,editHist,draftHasData,migrateCaneloRecord,sbReady,syncStatusText,syncSectionHtml,mergeRemoteRows,syncReconcile,syncPushRecord,syncDeleteRecord,syncSignIn,syncSignOut,initSync,saveToHistory,stableStr,touchCfg,syncPushConfig,syncPullConfig,applyRemoteConfig,syncEmailFromUser,syncUserLabel};

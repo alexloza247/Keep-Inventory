@@ -137,17 +137,19 @@
   /* Bienvenida la primera vez: pide la sucursal y el turno una sola vez
      al abrir la app. El fondo oscurece lo demás, pero no bloquea: con
      "Más tarde" se cierra y ya no vuelve a salir. */
-  #welcome{position:fixed;inset:0;background:rgba(58,42,26,.55);z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}
-  #welcome[hidden]{display:none}
-  .welcome-card{background:#FBF3E4;border-radius:16px;padding:18px;max-width:420px;width:100%;box-shadow:0 8px 30px rgba(0,0,0,.3)}
-  .welcome-card h2{margin:0 0 6px}
+  /* Pantalla de inicio de sesión obligatoria: cubre toda la pantalla
+     hasta iniciar sesión (sin sesión no se entra a la app). */
+  #login-gate{position:fixed;inset:0;background:#FBF3E4;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}
+  #login-gate[hidden]{display:none}
+  .gate-card{background:#fff;border-radius:16px;padding:18px;max-width:420px;width:100%;box-shadow:0 8px 30px rgba(142,22,22,.18)}
+  .gate-card h2{margin:0 0 6px}
   .pill{display:inline-block;background:#F6E7CE;color:#8E1616;border-radius:20px;padding:2px 9px;font-size:calc(12px * var(--fs));font-weight:700}
   /* Vista de impresión: solo existe para imprimir/PDF, nunca se ve en pantalla */
   #printSheet{display:none}
   @media print{
     @page{size:letter portrait;margin:5mm}
     html,body{background:#fff!important;color:#000;font-size:10pt!important;-webkit-text-size-adjust:100%;text-size-adjust:100%}
-    header,nav,main,#toast,#welcome{display:none!important}
+    header,nav,main,#toast,#login-gate{display:none!important}
     #topbar,#quicknav{display:none!important}
     #printSheet{display:block!important;font-family:Arial,Helvetica,sans-serif;color:#000;font-size:9.8pt;line-height:1.2}
     #printSheet .psheet{border:2px solid #000;padding:4.7pt 6.8pt}

@@ -34,14 +34,16 @@
 </div>
 <div id="printSheet"></div>
 <div id="toast"></div>
-<div id="welcome" hidden>
-  <div class="welcome-card">
-    <h2>¡Bienvenido a KeepInventory! 🍕</h2>
-    <p class="muted">Antes de empezar, dime tu sucursal y tu turno: se guardan una sola vez y cada inventario nuevo ya los trae llenos, solo para confirmarlos. Si un día te toca otra sucursal u otro turno, los cambias en Configuración o en el encabezado de ese inventario.</p>
-    <label class="f">Sucursal</label><input type="text" id="w-sucursal" placeholder="Ej. Filadelfia">
-    <label class="f">Turno</label><input type="text" id="w-turno" placeholder="Ej. Matutino">
-    <button class="btn primary" id="btn-welcome-save">Guardar y empezar</button>
-    <button class="btn" id="btn-welcome-later">Más tarde</button>
+<div id="login-gate" hidden>
+  <div class="gate-card">
+    <h2>Iniciar sesión</h2>
+    <p class="muted">Entra con la cuenta de tu sucursal para sincronizar los inventarios del equipo.</p>
+    <label class="f">Usuario</label><input type="text" id="gate-user" placeholder="Ej. gerente filadelfia" autocomplete="username">
+    <label class="f">Contraseña</label>
+    <div class="pw-field"><input type="password" id="gate-pass" placeholder="Mínimo 6 caracteres" autocomplete="current-password"><button class="pw-eye" id="btn-gate-eye" type="button">Ver</button></div>
+    <button class="btn primary" id="btn-gate-login">Iniciar sesión</button>
+    <p class="note" id="gate-status"></p>
+    <p class="note">Tu gerente te da el usuario y la contraseña de la sucursal.</p>
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
