@@ -1329,12 +1329,20 @@ function countInputsHtml(pid,part){
   if(!hasBags) h+='<div class="hint">Configura los tipos de bolsa en Configuración para poder contar bolsas.</div>';
   return h;
 }
+/* Pestañas de los 4 pasos del conteo (1 Cuarto frío, 2 Cocina,
+   3 Explosión, 4 Kardex). `on` marca la activa. */
+function partTabsHtml(on){
+  return '<button data-part="1" class="'+(on===1?"on":"")+'">1 · Cuarto frío</button>'
+    +'<button data-part="2" class="'+(on===2?"on":"")+'">2 · Cocina</button>'
+    +'<button data-part="3" class="'+(on===3?"on":"")+'">3 · Explosión</button>'
+    +'<button data-part="4" class="'+(on===4?"on":"")+'">4 · Kardex</button>';
+}
 function renderCount(){
   const el=document.getElementById("view-count");
   if(!S.draft){
     devOpen.clear();
     el.innerHTML='<h2>Nuevo inventario del día</h2>'
-      +'<div class="card"><p class="muted">Llena el encabezado y empieza el conteo. Primero el <b>cuarto frío</b> y después la <b>cocina</b> (el refri es de la cocina). En cada parte aparecen todos los productos, por si las moscas.</p>'
+      +'<div class="card"><p class="muted">Llena el encabezado y empieza el conteo. Primero el <b>cuarto frío</b>, después la <b>cocina</b> (el refri es de la cocina) y al final <b>confirmas el kardex</b> (lo que marca el sistema). En cada parte aparecen todos los productos, por si las moscas.</p>'
       +'<label class="f">Sucursal</label><input type="text" id="h-sucursal" placeholder="Ej. Lerdo centro" value="'+esc(S.prefs.sucursal)+'">'
       +'<label class="f">Turno</label><input type="text" id="h-turno" placeholder="Ej. Matutino" value="'+esc(S.prefs.turno)+'">'
       +'<label class="f">Hecho por</label><input type="text" id="h-hechopor" placeholder="Ej. Juan" value="'+esc(S.prefs.hechoPor||"")+'">'
@@ -1369,12 +1377,14 @@ function renderCount(){
     return;
   }
   const part=ui.part;
-  // Paso 3 del conteo: la Explosión, después de las dos partes.
+  // Pasos 3 y 4 del conteo: la Explosión y la confirmación del kardex,
+  // después de las dos partes de conteo.
   if(part===3){ renderExplosion(); return; }
+  if(part===4){ renderKardex(); return; }
   const partName=part===1?"Cuarto frío":"Cocina";
   const unconfigured=PRODUCTS.filter(p=>S.cfg[p.id].group==="nocontable"&&!bagTypesOf(S.cfg[p.id]).some(t=>num(t.size)>0)).length;
   let h='<div id="count-head"><h2>Conteo · '+partName+'</h2>'
-    +'<div class="parttabs"><button data-part="1" class="'+(part===1?"on":"")+'">1 · Cuarto frío</button><button data-part="2" class="'+(part===2?"on":"")+'">2 · Cocina</button><button data-part="3" class="'+(part===3?"on":"")+'">3 · Explosión</button></div>'
+    +'<div class="parttabs">'+partTabsHtml(part)+'</div>'
     +'<p class="muted">'+esc(S.draft.header.sucursal||"Sin sucursal")+' · '+esc(S.draft.header.turno||"Sin turno")+' · '+esc(S.draft.header.fecha)+' '+esc(S.draft.header.hora)+(S.draft.header.hechoPor?' · por '+esc(S.draft.header.hechoPor):'')+' · <span id="count-progress"></span></p>'
     +'<div class="secchips">'+SECTIONS.map((s,i)=>'<button class="secchip" data-secjump="'+i+'">'+esc(s)+'</button>').join("")+'</div></div>'
     +(unconfigured?'<p class="hint">⚠️ '+unconfigured+' insumo(s) sin tamaño de envase — configúralos en Configuración para poder contar bolsas.</p>':"")
@@ -1458,7 +1468,7 @@ function renderExplosion(){
       +b.fields.map(f=>'<div class="prod-head"><span>'+RECIPE_FIELDS[f]+' <span class="um">KG</span></span><span class="tot">'+fmt(b.vals[f])+' <small>kg</small></span></div>').join("")+'</div>';
   }).join("")+'</div>':"";
   let h='<div id="count-head"><h2>Explosión</h2>'
-    +'<div class="parttabs"><button data-part="1">1 · Cuarto frío</button><button data-part="2">2 · Cocina</button><button data-part="3" class="on">3 · Explosión</button></div></div>'
+    +'<div class="parttabs">'+partTabsHtml(3)+'</div></div>'
     +'<p class="muted">Insumos que se usaron para las pizzas que quedaron en el inventario, según las recetas. Ya viene calculado: solo léelo y confírmalo.</p>'
     +'<p class="muted">Pizzas contadas — Familiar: '+fmt(qF)+' de queso · '+fmt(ppF)+' de peperonni; Chica: '+fmt(qC)+' de queso · '+fmt(ppC)+' de peperonni.</p>'
     +brkHtml
@@ -1475,12 +1485,63 @@ function renderExplosion(){
   el.querySelectorAll(".parttabs button").forEach(b=>b.addEventListener("click",()=>{ui.part=parseInt(b.dataset.part,10);renderCount();}));
   document.getElementById("btn-confirm-explosion").addEventListener("click",()=>{
     S.draft.explosion={pasta:tot.pasta,queso:tot.queso,pepperoni:tot.pepperoni,confirmed:true};
-    save(); toast("Explosión confirmada"); show("sheet");
+    save(); ui.part=4; renderCount(); window.scrollTo(0,0); toast("Explosión confirmada · ahora confirma el kardex");
   });
   document.getElementById("btn-back-part2").addEventListener("click",()=>{ui.part=2;renderCount();window.scrollTo(0,0);});
   updateThumb();
 }
+
+/* ============ Pantalla Confirmar Kardex ============
+   Paso 4 del conteo: después de la Explosión. Lista todos los
+   productos por sección con su INV (calculado de lo contado) y un
+   campo para escribir el kardex (lo que marca el sistema); el DIF
+   (INV − KARDEX) se actualiza en vivo al escribir. Escribe en la
+   misma fuente que la hoja (S.draft.kardex[pid]), así que lo
+   confirmado aquí sale en la Hoja final y el PDF, y sigue siendo
+   editable desde la hoja. */
+function renderKardex(){
+  const el=document.getElementById("view-count");
+  const rec=S.draft;
+  let h='<div id="count-head"><h2>Confirmar Kardex</h2>'
+    +'<div class="parttabs">'+partTabsHtml(4)+'</div>'
+    +'<p class="muted">'+esc(rec.header.sucursal||"Sin sucursal")+' · '+esc(rec.header.turno||"Sin turno")+' · '+esc(rec.header.fecha)+' '+esc(rec.header.hora)+(rec.header.hechoPor?' · por '+esc(rec.header.hechoPor):'')+'</p>'
+    +'<div class="secchips">'+SECTIONS.map((s,i)=>'<button class="secchip" data-secjump="'+i+'">'+esc(s)+'</button>').join("")+'</div></div>'
+    +'<p class="muted">Escribe el kardex de cada producto (lo que marca el sistema). El DIF se calcula solo: INV − KARDEX.</p>'
+    +'<div id="kardex-list">';
+  SECTIONS.forEach(sec=>{
+    h+='<h3 class="sec">'+sec+'</h3>';
+    PRODUCTS.filter(p=>p.sec===sec).forEach(p=>{
+      const k=num(rec.kardex&&rec.kardex[p.id]);
+      h+='<div class="prod" data-prod="'+p.id+'"><div class="prod-head"><span><b>'+esc(p.name)+'</b> <span class="um">'+esc(p.um)+'</span></span><span class="tot">'+fmt(invTotal(rec,p.id))+' <small>'+esc(p.um)+'</small></span></div>'
+        +'<div class="fields"><label>Kardex<input type="number" step="0.001" inputmode="decimal" data-kardex="'+p.id+'" value="'+(k===0?"":esc(fmt(k)))+'"></label>'
+        +'<label>DIF<span class="tot" data-kdif="'+p.id+'">'+fmt(difOf(rec,p.id))+'</span></label></div></div>';
+    });
+  });
+  h+='</div>'
+    +'<button class="btn primary" id="btn-view-sheet-kardex">Ver hoja final →</button>'
+    +'<button class="btn secondary" id="btn-back-explosion">← Volver a Explosión</button>';
+  el.innerHTML=h;
+  updateCountHeadTop();
+  el.querySelectorAll(".parttabs button").forEach(b=>b.addEventListener("click",()=>{ui.part=parseInt(b.dataset.part,10);renderCount();}));
+  el.querySelectorAll("[data-secjump]").forEach(b=>b.addEventListener("click",()=>{
+    const st=sectionStops()[parseInt(b.dataset.secjump,10)];
+    if(st) window.scrollTo({top:st.y,behavior:"smooth"});
+  }));
+  document.getElementById("btn-view-sheet-kardex").addEventListener("click",()=>{save();show("sheet");});
+  document.getElementById("btn-back-explosion").addEventListener("click",()=>{ui.part=3;renderCount();window.scrollTo(0,0);});
+  updateThumb();
+}
 document.getElementById("view-count").addEventListener("input",e=>{
+  const kinp=e.target.closest("input[data-kardex]");
+  if(kinp&&S.draft){
+    if(!S.draft.kardex) S.draft.kardex={};
+    S.draft.kardex[kinp.dataset.kardex]=kinp.value;
+    save();
+    const pid=kinp.dataset.kardex;
+    const cell=document.querySelector('[data-kdif="'+pid+'"]');
+    if(cell) cell.textContent=fmt(difOf(S.draft,pid));
+    return;
+  }
   const inp=e.target.closest("input[data-pid]");
   if(!inp||!S.draft) return;
   const pid=inp.dataset.pid, field=inp.dataset.field, part=inp.dataset.part;
