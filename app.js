@@ -2627,13 +2627,13 @@ function mergeRemoteRows(rows,opts){
 }
 async function syncReconcile(){
   if(syncBusy||!syncUser) return;
-  const branch=syncBranch();
-  if(!branch){ syncStatus="needbranch"; renderSyncStatus(); return; }
   syncBusy=true; syncStatus="syncing"; renderSyncStatus();
   try{
     if(!syncBranch()) await syncFetchProfile();
     else applyProfileBranch(syncProfile&&syncProfile.branch);
     await syncEnsureProfileRow();
+    const branch=syncBranch();
+    if(!branch){ syncStatus="needbranch"; return; }
     const {data,error}=await sb().from("inventories").select("*").eq("branch",branch);
     if(error) throw error;
     const res=mergeRemoteRows(data||[],{backfill:true});
@@ -2684,6 +2684,13 @@ function syncSubscribe(){
     })
     .subscribe();
 }
+/* Envuelve una promesa con tiempo máximo: si la red se cuelga, el
+   inicio de sesión muestra error en lugar de quedarse en "Un momento…". */
+function withTimeout(promise,ms,msg){
+  let t;
+  const timeout=new Promise((_,rej)=>{ t=setTimeout(()=>rej(new Error(msg||"Tiempo agotado")),ms); });
+  return Promise.race([promise,timeout]).finally(()=>clearTimeout(t));
+}
 async function syncSignIn(userRaw,pass,btn){
   if(userRaw===undefined) userRaw=(document.getElementById("sync-user")||{}).value||"";
   if(pass===undefined) pass=(document.getElementById("sync-pass")||{}).value||"";
@@ -2693,10 +2700,10 @@ async function syncSignIn(userRaw,pass,btn){
   if(!btn) btn=document.getElementById("btn-sync-submit");
   if(btn){ btn.disabled=true; btn.textContent="Un momento…"; }
   try{
-    const {data,error}=await sb().auth.signInWithPassword({email:email,password:pass});
+    const {data,error}=await withTimeout(sb().auth.signInWithPassword({email:email,password:pass}),25000,"La conexión tardó demasiado. Intenta de nuevo.");
     if(error) throw error;
     syncUser=data.session.user;
-    const {data:prof}=await sb().from("profiles").select("*").eq("id",syncUser.id).maybeSingle();
+    const {data:prof}=await withTimeout(sb().from("profiles").select("*").eq("id",syncUser.id).maybeSingle(),15000,"La conexión tardó demasiado. Intenta de nuevo.");
     if(prof){ syncProfile={id:prof.id,email:prof.email,name:prof.name,branch:prof.branch}; }
     else if(syncProfile&&syncProfile.name){ syncProfile.id=syncUser.id; syncProfile.email=email; }
     else { syncProfile={id:syncUser.id,email:email,name:"",branch:syncBranch()}; }
@@ -2705,17 +2712,21 @@ async function syncSignIn(userRaw,pass,btn){
        sucursal, así el encabezado y la sincronización siempre usan la
        que corresponde (evita errores al asignar sucursales). */
     applyProfileBranch(syncProfile&&syncProfile.branch);
-    await syncEnsureProfileRow();
-    await syncReconcile();
-    syncSubscribe();
+    /* Ya entró: se quita la pantalla de inicio de inmediato y la
+       sincronización corre en segundo plano, para que una red lenta
+       no deje al usuario atorado en "Un momento…". */
     hideLoginGate();
     toast("Sesión iniciada — sincronizando");
     renderConfig();
-  }catch(e){ toast("No se pudo iniciar sesión: "+(e.message||e)); if(btn){ btn.disabled=false; btn.textContent="Iniciar sesión"; } }
+    syncEnsureProfileRow().catch(()=>{});
+    syncReconcile().catch(()=>{});
+    syncSubscribe();
+  }catch(e){ toast("No se pudo iniciar sesión: "+(e.message||e)); }
+  finally{ if(btn){ btn.disabled=false; btn.textContent="Iniciar sesión"; } }
 }
 async function syncSignOut(){
   try{ await sb().auth.signOut(); }catch(e){}
-  syncUser=null; syncUnsubscribe();
+  syncUser=null; syncBusy=false; syncUnsubscribe();
   syncProfile=null; saveSyncProfile();
   syncStatus="off";
   toast("Sesión cerrada");
@@ -2770,7 +2781,7 @@ async function initSync(){
     const client=sb();
     client.auth.onAuthStateChange((event)=>{
       if(event==="SIGNED_OUT"){
-        syncUser=null; syncUnsubscribe(); syncStatus="off";
+        syncUser=null; syncBusy=false; syncUnsubscribe(); syncStatus="off";
         renderConfigIfVisible();
         showLoginGate();
       }
@@ -2809,4 +2820,4 @@ document.getElementById("btn-gate-eye").addEventListener("click",()=>{
   });
 });
 initSync();
-window.QH={get S(){return S;},scrollPos,PRODUCTS,SECTIONS,FLAVORS,RECIPES,DEFAULT_RECIPES,EXPLOSION_PRODUCTS,partTotal,invTotal,difOf,fmt,defaultCfg,sheetText,show,renderCount,renderSheet,renderHistory,renderConfig,flavorTotal,flavorPartTotal,flavorCellValue,tortillaPerBox,boxesPartTotal,partHasFlavors,bagTypesOf,boxesFlavorPart,partialFlavorPart,partialsOfTypePart,vaciasPart,vaciasTotal,printSheetHtml,renderPrintSheet,exportCfgText,importCfg,shareCfg,cleanCfg,cleanRecipes,recipesOf,explosionTotals,explosionOf,explosionBreakdown,sectionStops,nearestStop,updateThumb,maxScroll,b64encode,b64decode,compatCfg,compatDraftCanelo,normText,applyCfgSearch,hasCapPrintSheet,printSheetNative,FONT_SIZES,applyFontSize,updateCountHeadTop,editHist,draftHasData,migrateCaneloRecord,sbReady,syncStatusText,syncSectionHtml,mergeRemoteRows,syncReconcile,syncPushRecord,syncDeleteRecord,syncSignIn,syncSignOut,initSync,saveToHistory,stableStr,touchCfg,syncPushConfig,syncPullConfig,applyRemoteConfig,syncEmailFromUser,syncUserLabel,syncFetchProfile,applyProfileBranch};
+window.QH={get S(){return S;},scrollPos,PRODUCTS,SECTIONS,FLAVORS,RECIPES,DEFAULT_RECIPES,EXPLOSION_PRODUCTS,partTotal,invTotal,difOf,fmt,defaultCfg,sheetText,show,renderCount,renderSheet,renderHistory,renderConfig,flavorTotal,flavorPartTotal,flavorCellValue,tortillaPerBox,boxesPartTotal,partHasFlavors,bagTypesOf,boxesFlavorPart,partialFlavorPart,partialsOfTypePart,vaciasPart,vaciasTotal,printSheetHtml,renderPrintSheet,exportCfgText,importCfg,shareCfg,cleanCfg,cleanRecipes,recipesOf,explosionTotals,explosionOf,explosionBreakdown,sectionStops,nearestStop,updateThumb,maxScroll,b64encode,b64decode,compatCfg,compatDraftCanelo,normText,applyCfgSearch,hasCapPrintSheet,printSheetNative,FONT_SIZES,applyFontSize,updateCountHeadTop,editHist,draftHasData,migrateCaneloRecord,sbReady,syncStatusText,syncSectionHtml,mergeRemoteRows,syncReconcile,syncPushRecord,syncDeleteRecord,syncSignIn,syncSignOut,initSync,saveToHistory,stableStr,touchCfg,syncPushConfig,syncPullConfig,applyRemoteConfig,syncEmailFromUser,syncUserLabel,syncFetchProfile,applyProfileBranch,withTimeout};
