@@ -2434,9 +2434,9 @@ function syncSectionHtml(){
     +'<p class="note" id="sync-status">'+esc(syncStatusText())+'</p>';
   if(!sbReady()){ h+='</div>'; return h; }
   if(!syncUser){
-    h+='<label class="f">Usuario</label><input type="text" id="sync-user" placeholder="Ej. gerente filadelfia" autocomplete="username">'
+    h+='<label class="f">Usuario</label><input type="text" id="sync-user" autocomplete="username">'
       +'<label class="f">Contraseña</label>'
-      +'<div class="pw-field"><input type="password" id="sync-pass" placeholder="Mínimo 6 caracteres" autocomplete="current-password"><button class="pw-eye" id="btn-sync-eye" type="button">Ver</button></div>'
+      +'<div class="pw-field"><input type="password" id="sync-pass" autocomplete="current-password"><button class="pw-eye" id="btn-sync-eye" type="button">Ver</button></div>'
       +'<div class="row" style="margin-top:10px"><button class="btn primary" id="btn-sync-submit">Iniciar sesión</button></div>'
       +'<p class="note" style="margin-top:8px">Tu gerente te da el usuario y la contraseña de la sucursal.</p>';
   } else {
