@@ -27,7 +27,11 @@
   .muted{color:#78716c;font-size:calc(13px * var(--fs))}
   .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
   label.f{display:block;font-size:calc(13px * var(--fs));color:#57534e;margin:10px 0 3px}
-  input[type=text],input[type=number],input[type=date],input[type=time],select{width:100%;padding:10px 9px;font-size:calc(15px * var(--fs));border:1px solid #d6d3d1;border-radius:8px;background:#fff;color:#26221f}
+  input[type=text],input[type=number],input[type=date],input[type=time],input[type=email],input[type=password],select{width:100%;padding:10px 9px;font-size:calc(15px * var(--fs));border:1px solid #d6d3d1;border-radius:8px;background:#fff;color:#26221f}
+  /* Campo de contraseña con botón Ver/Ocultar dentro (formulario de cuenta) */
+  .pw-field{position:relative}
+  .pw-field input{padding-right:64px}
+  .pw-eye{position:absolute;right:5px;top:50%;transform:translateY(-50%);background:transparent;border:none;color:#b91c1c;font-weight:700;font-size:calc(13px * var(--fs));cursor:pointer;padding:8px 6px}
   input[type=number]{text-align:right}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   button.btn{display:block;width:100%;border:none;border-radius:10px;padding:13px;font-size:calc(16px * var(--fs));font-weight:700;cursor:pointer;margin:12px 0 0}

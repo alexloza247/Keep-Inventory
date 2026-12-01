@@ -2511,7 +2511,7 @@ function syncSectionHtml(){
       +'<button data-syncmode="signup" class="'+(syncMode==="signup"?"on":"")+'">Crear cuenta</button></div>'
       +'<label class="f">Correo</label><input type="email" id="sync-email" placeholder="tu@correo.com" autocomplete="username">'
       +'<label class="f">Contraseña</label>'
-      +'<div style="display:flex;gap:6px;align-items:center"><input type="password" id="sync-pass" placeholder="Mínimo 6 caracteres" autocomplete="current-password" style="flex:1;min-width:0"><button class="btn small ghost" id="btn-sync-eye" type="button">Ver</button></div>'
+      +'<div class="pw-field"><input type="password" id="sync-pass" placeholder="Mínimo 6 caracteres" autocomplete="current-password"><button class="pw-eye" id="btn-sync-eye" type="button">Ver</button></div>'
       +(syncMode==="signup"?'<label class="f">Tu nombre</label><input type="text" id="sync-name" placeholder="Ej. Alejandro" value="'+esc(syncProfile&&syncProfile.name?syncProfile.name:"")+'">':'')
       +'<div class="row" style="margin-top:10px"><button class="btn primary" id="btn-sync-submit">'+(syncMode==="signup"?"Crear cuenta":"Iniciar sesión")+'</button></div>'
       +'<p class="note" style="margin-top:8px">'+(syncMode==="signup"?"Ten tu sucursal configurada en la pestaña General. La cuenta se crea al instante y ya puedes sincronizar.":"¿No tienes cuenta? Toca «Crear cuenta» arriba.")+'</p>';
