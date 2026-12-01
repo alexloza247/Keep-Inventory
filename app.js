@@ -720,7 +720,7 @@ function defaultCfg(){
    tamaño de letra (preferencia solo de pantalla, por dispositivo). No son
    parte de la configuración de productos: no se comparten con el texto
    QUESIHELPER-CONFIG:. */
-let S={cfg:defaultCfg(),history:[],draft:null,prefs:{sucursal:"",turno:"",welcomeAsked:false,fontSize:"normal"}};
+let S={cfg:defaultCfg(),history:[],draft:null,prefs:{sucursal:"",turno:"",welcomeAsked:false,fontSize:"normal",hechoPor:""}};
 let ui={view:"count",part:1,histId:null,cfgTab:"general",cfgSearch:""};
 function load(){
   try{
@@ -732,7 +732,7 @@ function load(){
         if(d.cfgTs) S.cfgTs=d.cfgTs;
         if(Array.isArray(d.history)) S.history=d.history;
         if(d.draft) S.draft=d.draft;
-        if(d.prefs){ S.prefs.sucursal=d.prefs.sucursal||""; S.prefs.turno=d.prefs.turno||""; S.prefs.welcomeAsked=!!d.prefs.welcomeAsked; const fs=["chico","normal","grande","muygrande"]; S.prefs.fontSize=fs.includes(d.prefs.fontSize)?d.prefs.fontSize:"normal"; }
+        if(d.prefs){ S.prefs.sucursal=d.prefs.sucursal||""; S.prefs.turno=d.prefs.turno||""; S.prefs.welcomeAsked=!!d.prefs.welcomeAsked; S.prefs.hechoPor=d.prefs.hechoPor||""; const fs=["chico","normal","grande","muygrande"]; S.prefs.fontSize=fs.includes(d.prefs.fontSize)?d.prefs.fontSize:"normal"; }
       }
     }
   }catch(e){}
@@ -879,7 +879,7 @@ function saveWelcome(){
 function skipWelcome(){ S.prefs.welcomeAsked=true; save(); closeWelcome(); }
 function newDraft(){
   const now=new Date();
-  return {header:{sucursal:"",turno:"",fecha:isoDate(now),hora:hhmm(now)},parts:{"1":{},"2":{}},kardex:{},flavors:{},dev:{},devmer:{},createdAt:Date.now()};
+  return {header:{sucursal:"",turno:"",fecha:isoDate(now),hora:hhmm(now),hechoPor:""},parts:{"1":{},"2":{}},kardex:{},flavors:{},dev:{},devmer:{},createdAt:Date.now()};
 }
 function currentRec(){ return ui.histId? S.history.find(h=>h.id===ui.histId)||null : S.draft; }
 
@@ -1337,6 +1337,7 @@ function renderCount(){
       +'<div class="card"><p class="muted">Llena el encabezado y empieza el conteo. Primero el <b>cuarto frío</b> y después la <b>cocina</b> (el refri es de la cocina). En cada parte aparecen todos los productos, por si las moscas.</p>'
       +'<label class="f">Sucursal</label><input type="text" id="h-sucursal" placeholder="Ej. Lerdo centro" value="'+esc(S.prefs.sucursal)+'">'
       +'<label class="f">Turno</label><input type="text" id="h-turno" placeholder="Ej. Matutino" value="'+esc(S.prefs.turno)+'">'
+      +'<label class="f">Hecho por</label><input type="text" id="h-hechopor" placeholder="Ej. Juan" value="'+esc(S.prefs.hechoPor||"")+'">'
       +((S.prefs.sucursal||S.prefs.turno)?'<p class="note">La sucursal y el turno ya vienen llenos con lo guardado en Configuración. Si hoy te toca otra, cámbialos aquí: solo vale para este inventario.</p>':"")
       +'<div class="grid2"><div><label class="f">Fecha</label><input type="date" id="h-fecha" value="'+esc(isoDate(new Date()))+'"></div>'
       +'<div><label class="f">Hora</label><input type="time" id="h-hora" value="'+esc(hhmm(new Date()))+'"></div></div>'
@@ -1351,9 +1352,14 @@ function renderCount(){
          un cambio aquí vale solo para este inventario (no lo sobrescribe). */
       if(!S.prefs.sucursal&&suc) S.prefs.sucursal=suc;
       if(!S.prefs.turno&&tur) S.prefs.turno=tur;
+      /* El nombre de quien hace el inventario cambia según la persona:
+         se guarda siempre para que la próxima vez ya venga llenado. */
+      const hp=document.getElementById("h-hechopor").value.trim();
+      S.prefs.hechoPor=hp;
       S.draft=newDraft();
       S.draft.header.sucursal=suc;
       S.draft.header.turno=tur;
+      S.draft.header.hechoPor=hp;
       S.draft.header.fecha=document.getElementById("h-fecha").value||isoDate(new Date());
       S.draft.header.hora=document.getElementById("h-hora").value||hhmm(new Date());
       ui.part=1; save(); renderCount();
@@ -1369,7 +1375,7 @@ function renderCount(){
   const unconfigured=PRODUCTS.filter(p=>S.cfg[p.id].group==="nocontable"&&!bagTypesOf(S.cfg[p.id]).some(t=>num(t.size)>0)).length;
   let h='<div id="count-head"><h2>Conteo · '+partName+'</h2>'
     +'<div class="parttabs"><button data-part="1" class="'+(part===1?"on":"")+'">1 · Cuarto frío</button><button data-part="2" class="'+(part===2?"on":"")+'">2 · Cocina</button><button data-part="3" class="'+(part===3?"on":"")+'">3 · Explosión</button></div>'
-    +'<p class="muted">'+esc(S.draft.header.sucursal||"Sin sucursal")+' · '+esc(S.draft.header.turno||"Sin turno")+' · '+esc(S.draft.header.fecha)+' '+esc(S.draft.header.hora)+' · <span id="count-progress"></span></p></div>'
+    +'<p class="muted">'+esc(S.draft.header.sucursal||"Sin sucursal")+' · '+esc(S.draft.header.turno||"Sin turno")+' · '+esc(S.draft.header.fecha)+' '+esc(S.draft.header.hora)+(S.draft.header.hechoPor?' · por '+esc(S.draft.header.hechoPor):'')+' · <span id="count-progress"></span></p></div>'
     +(unconfigured?'<p class="hint">⚠️ '+unconfigured+' insumo(s) sin tamaño de envase — configúralos en Configuración para poder contar bolsas.</p>':"")
     +'<div id="count-list">';
   SECTIONS.forEach(sec=>{
@@ -1593,7 +1599,8 @@ function renderSheet(){
     +'<button class="btn secondary" id="btn-print">🖨️ Imprimir / PDF</button>'
     +'<div class="sheet"><div class="sheet-head"><div class="logo">FANÁTICOS<br>DE LA<br>PIZZA</div>'
     +'<table><tr><td><b>SUCURSAL:</b> '+esc(hdr.sucursal||"")+'</td><td><b>TURNO:</b> '+esc(hdr.turno||"")+'</td></tr>'
-    +'<tr><td><b>FECHA:</b> '+esc(hdr.fecha||"")+'</td><td><b>HORA:</b> '+esc(hdr.hora||"")+'</td></tr></table>'
+    +'<tr><td><b>FECHA:</b> '+esc(hdr.fecha||"")+'</td><td><b>HORA:</b> '+esc(hdr.hora||"")+'</td></tr>'
+    +(hdr.hechoPor?'<tr><td colspan="2"><b>HECHO POR:</b> '+esc(hdr.hechoPor)+'</td></tr>':"")+'</table>'
     +'<div class="muted" style="text-align:right">Actualizado Junio 2025 Op</div></div>';
   SECTIONS.forEach(sec=>{ h+=sheetTableHtml(rec,sec,readonly); });
   h+='<p class="note">Las columnas de Tortillas son las especialidades de pizza (C = Sin quesear, Q = Queso, PP = Peperonni, H = Hawaiana, Sup = Suprema, 3C = 3 carnes, P/H = Peperonni/Hawaiana, P/S = Peperonni/Suprema, P/M = Peperonni/Mexicana, Pas = Pastor, Jam = Jamón, Mex = Mexicana, Cub = Cubana). Cada celda = cajas × tortillas por caja + sueltas, sumando cuarto frío y cocina. Por caja: Sin quesear — Familiar 3, Chica 2, Sartén 1; con especialidad — Familiar 2, Chica 2, Sartén 1. La Tortilla Canelo es un postre sin especialidades: 1 por caja, se cuenta por cajas y sueltas y su total va en la columna C. Cada caja es de una sola especialidad. INV de tortillas = suma de las 13 especialidades. Las cajas se calculan solas de las tortillas: Caja familiar QP = cajas de Tortilla Familiar + Tortilla Sartén + cajas vacías familiares; Caja Chica = cajas de Tortilla Chica + Tortilla Canelo + cajas vacías chicas (una caja con sueltas cuenta como caja). La columna DEV de las cajas muestra las cajas vacías contadas. DEV de tortillas se llena a mano. Dev/Mer (devolución o merma) se marca en el conteo con su cuadrito en cualquier producto o se escribe aquí: la cantidad se suma al INV y también se ve en el PDF; en las filas de cajas del PDF, las vacías, el INV y el KARDEX van una casilla a la izquierda y la última casilla lleva la Dev/Mer. En Ingredientes, la columna CF / COC muestra lo contado en cuarto frío y en cocina por producto. La explosión (Expl) muestra en Queso, Pasta p/ Pizza y Pepperoni los insumos que se usaron para las pizzas que quedaron en el inventario (tercer tercio de la casilla); en esos tres productos el INV es la suma de cuarto frío + cocina + explosión + Dev/Mer (en los demás, cuarto frío + cocina + Dev/Mer). DIF = INV − KARDEX.</p>'
@@ -1691,6 +1698,7 @@ function saveToHistory(){
   }
   rec.id="inv-"+Date.now();
   rec.savedAt=Date.now();
+  if(rec.header&&rec.header.hechoPor) rec._by=rec.header.hechoPor;
   S.history.unshift(rec);
   S.draft=null;
   save();
@@ -1707,6 +1715,7 @@ function sheetText(rec){
   L.push("🍕 INVENTARIO DEL DÍA — Fanáticos de la Pizza");
   L.push("Sucursal: "+(hdr.sucursal||"-")+" | Turno: "+(hdr.turno||"-"));
   L.push("Fecha: "+(hdr.fecha||"-")+" | Hora: "+(hdr.hora||"-"));
+  if(hdr.hechoPor) L.push("Hecho por: "+hdr.hechoPor);
   SECTIONS.forEach(sec=>{
     const rows=PRODUCTS.filter(p=>p.sec===sec&&hasData(rec,p.id));
     if(!rows.length) return;
