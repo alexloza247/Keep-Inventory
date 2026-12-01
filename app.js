@@ -1679,9 +1679,11 @@ function saveToHistory(){
   const idx=editId?S.history.findIndex(r=>r.id===editId):-1;
   if(idx>=0){
     rec.id=editId;
+    if(S.history[idx]._by) rec._by=S.history[idx]._by;
     S.history[idx]=rec;
     S.draft=null;
     save();
+    syncPushRecord(rec);
     toast("Inventario actualizado");
     show("history");
     return;
@@ -1691,6 +1693,7 @@ function saveToHistory(){
   S.history.unshift(rec);
   S.draft=null;
   save();
+  syncPushRecord(rec);
   toast("Inventario guardado en el historial");
   show("history");
 }
@@ -1887,6 +1890,7 @@ function importHistFile(file){
       return;
     }
     renderHistory();
+    syncReconcile();
     toast(res.added+" inventario"+(res.added===1?"":"s")+" importado"+(res.added===1?"":"s")+(res.skipped?" · "+res.skipped+" ya existían":""));
   };
   reader.onerror=function(){toast("No se pudo leer el archivo");};
@@ -1905,7 +1909,7 @@ function renderHistory(){
     const hdr=rec.header||{};
     const counted=PRODUCTS.filter(p=>invTotal(rec,p.id)!==0).length;
     h+='<div class="hist-item"><b>'+esc(hdr.fecha||"Sin fecha")+' · '+esc(hdr.turno||"Sin turno")+'</b><br>'
-      +'<span class="muted">'+esc(hdr.sucursal||"Sin sucursal")+' · '+esc(hdr.hora||"")+' · '+counted+' productos con inventario</span>'
+      +'<span class="muted">'+esc(hdr.sucursal||"Sin sucursal")+' · '+esc(hdr.hora||"")+' · '+counted+' productos con inventario'+(rec._by?' · por '+esc(rec._by):'')+'</span>'
       +'<div class="row" style="margin-top:8px"><button class="btn small primary" data-view-hist="'+rec.id+'">Ver hoja</button>'
       +'<button class="btn small secondary" data-edit-hist="'+rec.id+'">✏️ Editar</button>'
       +'<button class="btn small secondary" data-exp-hist="'+rec.id+'">📤 Exportar</button>'
@@ -1933,6 +1937,7 @@ function renderHistory(){
     if(confirm("¿Borrar este inventario guardado?")){
       S.history=S.history.filter(r=>r.id!==b.dataset.delHist);
       save(); renderHistory(); toast("Inventario borrado");
+      syncDeleteRecord(b.dataset.delHist);
     }
   }));
 }
@@ -2150,7 +2155,8 @@ function renderConfig(){
     +'<label class="f">Turno</label><input type="text" id="pref-turno" data-pref="turno" placeholder="Ej. Matutino" value="'+esc(S.prefs.turno)+'"></div>'
     +'<h3 class="sec">Tamaño de letra</h3>'
     +'<div class="card"><p class="muted">Agranda (o achica) las letras de toda la app en este teléfono. Solo vale para este dispositivo: si otra persona usa la app en su teléfono, pone el tamaño que le convenga ahí. El PDF no cambia.</p>'
-    +'<div class="parttabs">'+["chico","normal","grande","muygrande"].map(k=>'<button data-fontsize="'+k+'" class="'+(fsCur===k?"on":"")+'">'+FONT_SIZES[k]+'</button>').join("")+'</div></div></div>'
+    +'<div class="parttabs">'+["chico","normal","grande","muygrande"].map(k=>'<button data-fontsize="'+k+'" class="'+(fsCur===k?"on":"")+'">'+FONT_SIZES[k]+'</button>').join("")+'</div></div>'
+    +syncSectionHtml()+'</div>'
     +'<div class="parttabs"><button data-cfgtab="inventario" class="'+(tab==="inventario"?"on":"")+'">Inventario</button><button data-cfgtab="explosion" class="'+(tab==="explosion"?"on":"")+'">Explosión</button></div>';
   if(tab==="explosion"){
     h+=recipesConfigHtml();
@@ -2213,6 +2219,7 @@ function renderConfig(){
   el.querySelectorAll("[data-fontsize]").forEach(b=>b.addEventListener("click",()=>{
     S.prefs.fontSize=b.dataset.fontsize; save(); applyFontSize(); renderConfig();
   }));
+  bindSyncSection();
   el.querySelectorAll("[data-move]").forEach(b=>b.addEventListener("click",()=>{
     const pid=b.dataset.move;
     const ng=S.cfg[pid].group==="contable"?"nocontable":"contable";
@@ -2445,6 +2452,287 @@ function renderPrintSheet(rec){
   if(el) el.innerHTML=rec?printSheetHtml(rec):"";
 }
 
+/* ============ Sincronización en tiempo real (Supabase) ============
+   Cuentas individuales por empleado: cada quien inicia sesión con su
+   correo y contraseña, y los inventarios de su sucursal se comparten
+   en tiempo real entre los teléfonos del equipo. La app sigue siendo
+   local-first: todo se guarda en localStorage como siempre, y la nube
+   es una copia sincronizada (si no hay internet o no hay sesión, la
+   app funciona igual que antes).
+   - La clave de abajo es la "publishable key" de Supabase: está hecha
+     para ir en el cliente (es pública por diseño); la seguridad real
+     la dan las políticas RLS de las tablas.
+   - Si la librería de Supabase no carga (sin internet), sbReady() es
+     false y toda la sincronización queda apagada sin romper nada.
+   - Cada registro del historial lleva _by (nombre de quien lo guardó)
+     para mostrar el autor en el Historial. */
+const SUPABASE_URL="https://edbkdmyiydnscvkenplp.supabase.co";
+const SUPABASE_KEY="sb_publishable_B96vKWPFFVNNc6J5WTJbHQ_h-MaMjLR";
+const SYNC_LS="quesihelper_sync";
+let syncClient=null,syncUser=null,syncProfile=null,syncChannel=null,syncSubBranch="",syncStatus="off",syncBusy=false;
+function sbReady(){ return !!(window.supabase&&window.supabase.createClient); }
+function sb(){
+  if(!syncClient&&sbReady()){
+    syncClient=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});
+  }
+  return syncClient;
+}
+function syncLoadProfile(){ try{ syncProfile=JSON.parse(localStorage.getItem(SYNC_LS))||null; }catch(e){ syncProfile=null; } }
+function saveSyncProfile(){ try{ if(syncProfile) localStorage.setItem(SYNC_LS,JSON.stringify(syncProfile)); else localStorage.removeItem(SYNC_LS); }catch(e){} }
+function syncBranch(){ return (S.prefs.sucursal||"").trim(); }
+function syncName(){ return (syncProfile&&syncProfile.name)||""; }
+function renderSyncStatus(){
+  const el=document.getElementById("sync-status");
+  if(el) el.textContent=syncStatusText();
+}
+function renderConfigIfVisible(){ if(ui.view==="config") renderConfig(); }
+function syncStatusText(){
+  if(!sbReady()) return "La librería de sincronización no cargó (¿sin internet?). La app sigue funcionando local.";
+  if(!syncUser) return "Sin sesión: tus inventarios solo están en este teléfono.";
+  if(syncStatus==="syncing") return "Sincronizando…";
+  if(syncStatus==="offline") return "Sin conexión: se sincronizará cuando haya internet.";
+  if(syncStatus==="needbranch") return "Configura tu sucursal en Configuración para sincronizar.";
+  const branch=syncBranch();
+  if(!branch) return "Configura tu sucursal en Configuración para sincronizar.";
+  return "Conectado · sucursal «"+branch+"» — los inventarios se comparten en tiempo real.";
+}
+function syncSectionHtml(){
+  let h='<h3 class="sec">Sincronización</h3><div class="card">'
+    +'<p class="muted">Con una cuenta por empleado, los inventarios de tu sucursal se comparten en tiempo real entre los teléfonos del equipo. Sin cuenta, todo sigue funcionando local en este teléfono.</p>'
+    +'<p class="note" id="sync-status">'+esc(syncStatusText())+'</p>';
+  if(!sbReady()){ h+='</div>'; return h; }
+  if(!syncUser){
+    h+='<label class="f">Correo</label><input type="email" id="sync-email" placeholder="tu@correo.com" autocomplete="username">'
+      +'<label class="f">Contraseña</label><input type="password" id="sync-pass" placeholder="Mínimo 6 caracteres" autocomplete="current-password">'
+      +'<label class="f">Tu nombre (para crear cuenta)</label><input type="text" id="sync-name" placeholder="Ej. Alejandro" value="'+esc(syncProfile&&syncProfile.name?syncProfile.name:"")+'">'
+      +'<div class="row" style="margin-top:10px"><button class="btn primary" id="btn-sync-signin">Iniciar sesión</button><button class="btn secondary" id="btn-sync-signup">Crear cuenta</button></div>'
+      +'<p class="note" style="margin-top:8px">Para crear cuenta escribe tu nombre y ten tu sucursal configurada arriba. Si tu cuenta pide confirmación por correo, revisa tu bandeja y luego inicia sesión.</p>';
+  } else {
+    h+='<p class="muted">Sesión: <b>'+esc(syncName()||syncUser.email||"")+'</b>'+(syncUser.email?' · '+esc(syncUser.email):'')+'</p>'
+      +'<div class="row"><button class="btn secondary" id="btn-sync-now">Sincronizar ahora</button><button class="btn ghost" id="btn-sync-signout">Cerrar sesión</button></div>';
+  }
+  h+='</div>';
+  return h;
+}
+function bindSyncSection(){
+  const si=document.getElementById("btn-sync-signin");
+  if(si) si.addEventListener("click",syncSignIn);
+  const su=document.getElementById("btn-sync-signup");
+  if(su) su.addEventListener("click",syncSignUp);
+  const sn=document.getElementById("btn-sync-now");
+  if(sn) sn.addEventListener("click",()=>{ syncReconcile(); toast("Sincronizando…"); });
+  const so=document.getElementById("btn-sync-signout");
+  if(so) so.addEventListener("click",syncSignOut);
+}
+async function syncEnsureProfileRow(){
+  if(!syncUser) return;
+  const branch=syncBranch();
+  if(!branch) return;
+  try{
+    const {error}=await sb().from("profiles").upsert({id:syncUser.id,email:syncUser.email||null,name:syncName()||syncUser.email||"Empleado",branch:branch},{onConflict:"id"});
+    if(error) throw error;
+  }catch(e){ console.warn("sync profile",e); }
+}
+async function syncPushRecord(rec){
+  if(!syncUser||!rec||!rec.id) return false;
+  const branch=(rec.header&&rec.header.sucursal)||syncBranch();
+  if(!branch) return false;
+  const name=syncName();
+  if(name) rec._by=name;
+  try{
+    const {error}=await sb().from("inventories").upsert({
+      id:rec.id,
+      branch:branch,
+      user_id:syncUser.id,
+      user_name:name||null,
+      fecha:(rec.header&&rec.header.fecha)||null,
+      data:rec,
+      updated_at:new Date(num(rec.savedAt)||Date.now()).toISOString()
+    },{onConflict:"id"});
+    if(error) throw error;
+    syncStatus="online"; renderSyncStatus();
+    return true;
+  }catch(e){
+    syncStatus="offline"; renderSyncStatus();
+    console.warn("sync push",e);
+    return false;
+  }
+}
+async function syncDeleteRecord(id){
+  if(!syncUser||!id) return;
+  try{
+    const {error}=await sb().from("inventories").delete().eq("id",id);
+    if(error) throw error;
+  }catch(e){ console.warn("sync delete",e); }
+}
+/* Fusiona filas de la nube con el historial local. Devuelve
+   {changed, toPush}: changed=true si el historial local cambió (hay que
+   guardar y refrescar); toPush son los registros locales que hay que
+   subir (más nuevos que la nube o ausentes en ella). Con backfill:true
+   (reconciliación completa) los locales ausentes en la nube se suben;
+   con backfill:false (evento de tiempo real de una sola fila) no. */
+function mergeRemoteRows(rows,opts){
+  const backfill=!!(opts&&opts.backfill);
+  let changed=false;
+  const toPush=[];
+  const remoteIds={};
+  const localById={};
+  S.history.forEach(r=>{ localById[r.id]=r; });
+  (rows||[]).forEach(row=>{
+    if(!row||!row.id) return;
+    remoteIds[row.id]=true;
+    const rec=row.data;
+    if(!rec||typeof rec!=="object"||Array.isArray(rec)) return;
+    rec.id=row.id;
+    const remoteTime=Date.parse(row.updated_at)||num(rec.savedAt)||0;
+    const local=localById[row.id];
+    if(!local){
+      if(!rec.savedAt) rec.savedAt=remoteTime;
+      S.history.push(rec);
+      changed=true;
+    } else if(remoteTime>num(local.savedAt)){
+      S.history[S.history.indexOf(local)]=rec;
+      changed=true;
+    } else if(num(local.savedAt)>remoteTime){
+      toPush.push(local);
+    }
+  });
+  if(backfill){
+    S.history.forEach(r=>{ if(!remoteIds[r.id]) toPush.push(r); });
+  }
+  if(changed){
+    S.history.sort((a,b)=>num(b.savedAt||b.createdAt)-num(a.savedAt||a.createdAt));
+    save();
+  }
+  return {changed:changed,toPush:toPush};
+}
+async function syncReconcile(){
+  if(syncBusy||!syncUser) return;
+  const branch=syncBranch();
+  if(!branch){ syncStatus="needbranch"; renderSyncStatus(); return; }
+  syncBusy=true; syncStatus="syncing"; renderSyncStatus();
+  try{
+    await syncEnsureProfileRow();
+    const {data,error}=await sb().from("inventories").select("*").eq("branch",branch);
+    if(error) throw error;
+    const res=mergeRemoteRows(data||[],{backfill:true});
+    for(const rec of res.toPush){ await syncPushRecord(rec); }
+    syncStatus="online";
+    if(res.changed&&ui.view==="history") renderHistory();
+  }catch(e){
+    syncStatus="offline";
+    console.warn("sync reconcile",e);
+  }finally{
+    syncBusy=false; renderSyncStatus();
+  }
+}
+function syncUnsubscribe(){
+  if(syncChannel){ try{ sb().removeChannel(syncChannel); }catch(e){} syncChannel=null; }
+  syncSubBranch="";
+}
+function syncSubscribe(){
+  syncUnsubscribe();
+  if(!syncUser) return;
+  const branch=syncBranch();
+  if(!branch) return;
+  syncSubBranch=branch;
+  syncChannel=sb().channel("qh-inventories")
+    .on("postgres_changes",{event:"*",schema:"public",table:"inventories"},payload=>{
+      if(payload.eventType==="DELETE"){
+        const id=payload.old&&payload.old.id;
+        if(id){
+          const before=S.history.length;
+          S.history=S.history.filter(r=>r.id!==id);
+          if(S.history.length!==before){ save(); if(ui.view==="history") renderHistory(); }
+        }
+        return;
+      }
+      const row=payload.new;
+      if(row&&row.id&&row.branch===syncBranch()){
+        const res=mergeRemoteRows([row],{backfill:false});
+        if(res.changed&&ui.view==="history") renderHistory();
+      }
+    })
+    .subscribe();
+}
+async function syncSignUp(){
+  const email=(document.getElementById("sync-email")||{}).value||"";
+  const pass=(document.getElementById("sync-pass")||{}).value||"";
+  const name=((document.getElementById("sync-name")||{}).value||"").trim();
+  if(!email||!pass){ toast("Escribe correo y contraseña"); return; }
+  if(pass.length<6){ toast("La contraseña debe tener al menos 6 caracteres"); return; }
+  if(!name){ toast("Escribe tu nombre"); return; }
+  if(!syncBranch()){ toast("Primero configura tu sucursal arriba"); return; }
+  try{
+    const {data,error}=await sb().auth.signUp({email:email,password:pass});
+    if(error) throw error;
+    syncProfile={id:(data.user&&data.user.id)||null,email:email,name:name,branch:syncBranch()};
+    saveSyncProfile();
+    if(data.session){
+      syncUser=data.session.user;
+      await syncEnsureProfileRow();
+      await syncReconcile();
+      syncSubscribe();
+      toast("Cuenta creada — sincronización activa");
+    } else {
+      toast("Revisa tu correo para confirmar la cuenta y luego inicia sesión");
+    }
+    renderConfig();
+  }catch(e){ toast("No se pudo crear la cuenta: "+(e.message||e)); }
+}
+async function syncSignIn(){
+  const email=(document.getElementById("sync-email")||{}).value||"";
+  const pass=(document.getElementById("sync-pass")||{}).value||"";
+  if(!email||!pass){ toast("Escribe correo y contraseña"); return; }
+  try{
+    const {data,error}=await sb().auth.signInWithPassword({email:email,password:pass});
+    if(error) throw error;
+    syncUser=data.session.user;
+    const {data:prof}=await sb().from("profiles").select("*").eq("id",syncUser.id).maybeSingle();
+    if(prof){ syncProfile={id:prof.id,email:prof.email,name:prof.name,branch:prof.branch}; }
+    else if(syncProfile&&syncProfile.name){ syncProfile.id=syncUser.id; syncProfile.email=email; }
+    else { syncProfile={id:syncUser.id,email:email,name:"",branch:syncBranch()}; }
+    saveSyncProfile();
+    await syncEnsureProfileRow();
+    await syncReconcile();
+    syncSubscribe();
+    toast("Sesión iniciada — sincronizando");
+    renderConfig();
+  }catch(e){ toast("No se pudo iniciar sesión: "+(e.message||e)); }
+}
+async function syncSignOut(){
+  try{ await sb().auth.signOut(); }catch(e){}
+  syncUser=null; syncUnsubscribe();
+  syncProfile=null; saveSyncProfile();
+  syncStatus="off";
+  toast("Sesión cerrada");
+  renderConfig();
+}
+async function initSync(){
+  syncLoadProfile();
+  if(!sbReady()){ syncStatus="off"; return; }
+  try{
+    const client=sb();
+    client.auth.onAuthStateChange((event)=>{
+      if(event==="SIGNED_OUT"){
+        syncUser=null; syncUnsubscribe(); syncStatus="off";
+        renderConfigIfVisible();
+      }
+    });
+    const {data}=await client.auth.getSession();
+    if(data&&data.session&&data.session.user){
+      syncUser=data.session.user;
+      const {data:prof}=await client.from("profiles").select("*").eq("id",syncUser.id).maybeSingle();
+      if(prof){ syncProfile={id:prof.id,email:prof.email,name:prof.name,branch:prof.branch}; saveSyncProfile(); }
+      else if(syncProfile&&!syncProfile.id){ syncProfile.id=syncUser.id; saveSyncProfile(); }
+      await syncEnsureProfileRow();
+      await syncReconcile();
+      syncSubscribe();
+    }
+  }catch(e){ syncStatus="offline"; console.warn("initSync",e); }
+}
+window.addEventListener("online",()=>{ if(syncUser) syncReconcile(); });
+
 /* ============ Inicio ============ */
 load();
 applyFontSize();
@@ -2453,4 +2741,5 @@ document.getElementById("btn-welcome-save").addEventListener("click",saveWelcome
 document.getElementById("btn-welcome-later").addEventListener("click",skipWelcome);
 document.getElementById("welcome").addEventListener("click",e=>{ if(e.target.id==="welcome") skipWelcome(); });
 maybeShowWelcome();
-window.QH={get S(){return S;},scrollPos,PRODUCTS,SECTIONS,FLAVORS,RECIPES,DEFAULT_RECIPES,EXPLOSION_PRODUCTS,partTotal,invTotal,difOf,fmt,defaultCfg,sheetText,show,renderCount,renderSheet,renderHistory,renderConfig,flavorTotal,flavorPartTotal,flavorCellValue,tortillaPerBox,boxesPartTotal,partHasFlavors,bagTypesOf,boxesFlavorPart,partialFlavorPart,partialsOfTypePart,vaciasPart,vaciasTotal,printSheetHtml,renderPrintSheet,exportCfgText,importCfg,shareCfg,cleanCfg,cleanRecipes,recipesOf,explosionTotals,explosionOf,explosionBreakdown,sectionStops,nearestStop,updateThumb,maxScroll,b64encode,b64decode,compatCfg,compatDraftCanelo,maybeShowWelcome,saveWelcome,skipWelcome,prefsMissing,normText,applyCfgSearch,hasCapPrintSheet,printSheetNative,FONT_SIZES,applyFontSize,updateCountHeadTop,editHist,draftHasData,histExportPayload,cleanHistRecord,importHistData,exportHist,exportHistOne,importHistFile,histFileName,migrateCaneloRecord};
+initSync();
+window.QH={get S(){return S;},scrollPos,PRODUCTS,SECTIONS,FLAVORS,RECIPES,DEFAULT_RECIPES,EXPLOSION_PRODUCTS,partTotal,invTotal,difOf,fmt,defaultCfg,sheetText,show,renderCount,renderSheet,renderHistory,renderConfig,flavorTotal,flavorPartTotal,flavorCellValue,tortillaPerBox,boxesPartTotal,partHasFlavors,bagTypesOf,boxesFlavorPart,partialFlavorPart,partialsOfTypePart,vaciasPart,vaciasTotal,printSheetHtml,renderPrintSheet,exportCfgText,importCfg,shareCfg,cleanCfg,cleanRecipes,recipesOf,explosionTotals,explosionOf,explosionBreakdown,sectionStops,nearestStop,updateThumb,maxScroll,b64encode,b64decode,compatCfg,compatDraftCanelo,maybeShowWelcome,saveWelcome,skipWelcome,prefsMissing,normText,applyCfgSearch,hasCapPrintSheet,printSheetNative,FONT_SIZES,applyFontSize,updateCountHeadTop,editHist,draftHasData,histExportPayload,cleanHistRecord,importHistData,exportHist,exportHistOne,importHistFile,histFileName,migrateCaneloRecord,sbReady,syncStatusText,syncSectionHtml,mergeRemoteRows,syncReconcile,syncPushRecord,syncDeleteRecord,syncSignIn,syncSignUp,syncSignOut,initSync,saveToHistory};
