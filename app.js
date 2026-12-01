@@ -1375,7 +1375,8 @@ function renderCount(){
   const unconfigured=PRODUCTS.filter(p=>S.cfg[p.id].group==="nocontable"&&!bagTypesOf(S.cfg[p.id]).some(t=>num(t.size)>0)).length;
   let h='<div id="count-head"><h2>Conteo · '+partName+'</h2>'
     +'<div class="parttabs"><button data-part="1" class="'+(part===1?"on":"")+'">1 · Cuarto frío</button><button data-part="2" class="'+(part===2?"on":"")+'">2 · Cocina</button><button data-part="3" class="'+(part===3?"on":"")+'">3 · Explosión</button></div>'
-    +'<p class="muted">'+esc(S.draft.header.sucursal||"Sin sucursal")+' · '+esc(S.draft.header.turno||"Sin turno")+' · '+esc(S.draft.header.fecha)+' '+esc(S.draft.header.hora)+(S.draft.header.hechoPor?' · por '+esc(S.draft.header.hechoPor):'')+' · <span id="count-progress"></span></p></div>'
+    +'<p class="muted">'+esc(S.draft.header.sucursal||"Sin sucursal")+' · '+esc(S.draft.header.turno||"Sin turno")+' · '+esc(S.draft.header.fecha)+' '+esc(S.draft.header.hora)+(S.draft.header.hechoPor?' · por '+esc(S.draft.header.hechoPor):'')+' · <span id="count-progress"></span></p>'
+    +'<div class="secchips">'+SECTIONS.map((s,i)=>'<button class="secchip" data-secjump="'+i+'">'+esc(s)+'</button>').join("")+'</div></div>'
     +(unconfigured?'<p class="hint">⚠️ '+unconfigured+' insumo(s) sin tamaño de envase — configúralos en Configuración para poder contar bolsas.</p>':"")
     +'<div id="count-list">';
   SECTIONS.forEach(sec=>{
@@ -1386,13 +1387,17 @@ function renderCount(){
     });
   });
   h+='</div>';
-  if(part===1) h+='<button class="btn primary" id="btn-next-part">Siguiente → Cocina</button>';
-  else h+='<button class="btn primary" id="btn-to-explosion">Ver explosión →</button>';
+  if(part===1) h+='<button class="btn primary" id="btn-next-part">Siguiente: Cocina →</button>';
+  else h+='<button class="btn primary" id="btn-to-explosion">Siguiente: Explosión →</button>';
   h+='<button class="btn secondary" id="btn-view-sheet">Ver hoja (con lo que llevo)</button>';
   h+='<button class="btn ghost" id="btn-discard">Descartar borrador</button>';
   el.innerHTML=h;
   updateCountHeadTop();
   el.querySelectorAll(".parttabs button").forEach(b=>b.addEventListener("click",()=>{ui.part=parseInt(b.dataset.part,10);renderCount();}));
+  el.querySelectorAll("[data-secjump]").forEach(b=>b.addEventListener("click",()=>{
+    const st=sectionStops()[parseInt(b.dataset.secjump,10)];
+    if(st) window.scrollTo({top:st.y,behavior:"smooth"});
+  }));
   const nb=document.getElementById("btn-next-part");
   if(nb) nb.addEventListener("click",()=>{ui.part=2;save();renderCount();window.scrollTo(0,0);});
   const te=document.getElementById("btn-to-explosion");
