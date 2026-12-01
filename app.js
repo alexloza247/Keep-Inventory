@@ -2499,11 +2499,13 @@ const SYNC_USER_DOMAIN="keepinventory.local";
    persona solo escribe su usuario. Si escribe un correo completo (con @),
    se usa tal cual (cuentas viejas). */
 function syncEmailFromUser(u){
-  const s=(u||"").trim().toLowerCase();
-  if(!s) return "";
-  if(s.indexOf("@")>=0) return s;
-  if(!/^[a-z0-9._-]+$/.test(s)) return null;
-  return s+"@"+SYNC_USER_DOMAIN;
+  const raw=(u||"").trim();
+  if(!raw) return "";
+  if(raw.indexOf("@")>=0) return raw.toLowerCase();
+  const s=raw.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9._-]+/g,".");
+  const clean=s.replace(/^\.+|\.+$/g,"").replace(/\.+/g,".");
+  if(!clean) return null;
+  return clean+"@"+SYNC_USER_DOMAIN;
 }
 function syncUserLabel(){
   const e=(syncUser&&syncUser.email)||"";
@@ -2532,7 +2534,7 @@ function syncSectionHtml(){
     +'<p class="note" id="sync-status">'+esc(syncStatusText())+'</p>';
   if(!sbReady()){ h+='</div>'; return h; }
   if(!syncUser){
-    h+='<label class="f">Usuario</label><input type="text" id="sync-user" placeholder="Ej. gerente-filadelfia" autocomplete="username">'
+    h+='<label class="f">Usuario</label><input type="text" id="sync-user" placeholder="Ej. gerente filadelfia" autocomplete="username">'
       +'<label class="f">Contraseña</label>'
       +'<div class="pw-field"><input type="password" id="sync-pass" placeholder="Mínimo 6 caracteres" autocomplete="current-password"><button class="pw-eye" id="btn-sync-eye" type="button">Ver</button></div>'
       +'<div class="row" style="margin-top:10px"><button class="btn primary" id="btn-sync-submit">Iniciar sesión</button></div>'
@@ -2785,7 +2787,7 @@ async function syncSignIn(){
   const pass=(document.getElementById("sync-pass")||{}).value||"";
   if(!userRaw||!pass){ toast("Escribe usuario y contraseña"); return; }
   const email=syncEmailFromUser(userRaw);
-  if(!email){ toast("Usuario no válido: usa letras, números, guion o punto"); return; }
+  if(!email){ toast("Escribe un usuario válido"); return; }
   const btn=document.getElementById("btn-sync-submit");
   if(btn){ btn.disabled=true; btn.textContent="Un momento…"; }
   try{
