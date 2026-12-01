@@ -1,4 +1,4 @@
-/* Quesi-Helper — lógica de la app (extraído de index.html) */
+/* KeepInventory — lógica de la app (extraído de index.html) */
 "use strict";
 /* ============ Datos de la hojita (Actualizado Junio 2025 Op) ============ */
 const SECTIONS=["CAJAS","TORTILLAS","INGREDIENTES","SALSAS","ADEREZOS","REFRESCOS","DESECHABLES"];
@@ -1769,16 +1769,16 @@ function copySheet(){
 /* Exporta todos los inventarios guardados a un archivo .txt (con el JSON
    adentro, igual que el respaldo de Control de Finanzas) para respaldarlos
    o pasarlos a otro teléfono, y los importa de vuelta. El contenido es
-   {app:"quesihelper", type:"inventarios", version:1, exportedAt, history:[...]}.
+   {app:"keepinventory", type:"inventarios", version:1, exportedAt, history:[...]}.
    En la app (Capacitor) el WebView no descarga enlaces <a download>: el archivo
-   se guarda directo en Descargas/Quesi-Helper con el plugin BackupDownload
+   se guarda directo en Descargas/KeepInventory con el plugin BackupDownload
    (el mismo de Control de Finanzas). En el navegador se descarga el archivo. */
-const HIST_EXPORT_FOLDER="Quesi-Helper";
+const HIST_EXPORT_FOLDER="KeepInventory";
 function histFileName(){
-  return "quesihelper-inventarios-"+isoDate(new Date())+".txt";
+  return "keepinventory-inventarios-"+isoDate(new Date())+".txt";
 }
 function histExportPayload(records){
-  return {app:"quesihelper",type:"inventarios",version:1,exportedAt:Date.now(),history:records||S.history};
+  return {app:"keepinventory",type:"inventarios",version:1,exportedAt:Date.now(),history:records||S.history};
 }
 function hasCapBackupDownload(){try{var C=window.Capacitor;return !!(C&&C.Plugins&&C.Plugins.BackupDownload&&C.Plugins.BackupDownload.save)}catch(e){return false}}
 function downloadHistFile(txt,fname){
@@ -1797,7 +1797,7 @@ function shareHistFile(txt,fname,count){
   try{
     var file=new File([txt],fname,{type:"text/plain"});
     if(navigator.canShare&&navigator.canShare({files:[file]})){
-      navigator.share({files:[file],title:"Inventarios Quesi-Helper"}).then(function(){toast("Elige dónde guardar tus inventarios")}).catch(function(){});
+      navigator.share({files:[file],title:"Inventarios KeepInventory"}).then(function(){toast("Elige dónde guardar tus inventarios")}).catch(function(){});
       return true;
     }
   }catch(e){}
@@ -1806,7 +1806,7 @@ function shareHistFile(txt,fname,count){
   return false;
 }
 /* Guarda el archivo de inventarios: en la app con el plugin nativo a
-   Descargas/Quesi-Helper; si falla o no está, menú de compartir y, en el
+   Descargas/KeepInventory; si falla o no está, menú de compartir y, en el
    navegador, descarga directa. count = cuántos inventarios trae el archivo. */
 function saveHistFile(txt,fname,count){
   if(hasCapBackupDownload()){
@@ -1827,7 +1827,7 @@ function exportHistOne(id){
   if(!rec){toast("No se encontró ese inventario");return;}
   var hdr=rec.header||{};
   var fecha=/^\d{4}-\d{2}-\d{2}$/.test(hdr.fecha||"")?hdr.fecha:isoDate(new Date());
-  saveHistFile(JSON.stringify(histExportPayload([rec])),"quesihelper-inventario-"+fecha+".txt",1);
+  saveHistFile(JSON.stringify(histExportPayload([rec])),"keepinventory-inventario-"+fecha+".txt",1);
 }
 /* Limpia un inventario importado: estructura mínima válida (encabezado,
    conteos por parte, kardex, dev, devmer, sabores) con valores por defecto.
@@ -1964,7 +1964,7 @@ function shareCfg(){
   const ta=document.getElementById("cfg-export-text");
   if(ta) ta.value=t;
   if(navigator.share){
-    navigator.share({title:"Configuración Quesi-Helper",text:t}).catch(()=>{});
+    navigator.share({title:"Configuración KeepInventory",text:t}).catch(()=>{});
   } else {
     copyText(t,"Configuración copiada — pégala en WhatsApp");
   }
@@ -2038,7 +2038,7 @@ function importCfg(){
   if(!ta) return;
   const raw=ta.value.trim();
   if(raw.indexOf(CFG_PREFIX)!==0){
-    say("Ese texto no es una configuración de Quesi-Helper. Pega el texto completo que empieza con "+CFG_PREFIX);
+    say("Ese texto no es una configuración de KeepInventory. Pega el texto completo que empieza con "+CFG_PREFIX);
     return;
   }
   let parsed;
