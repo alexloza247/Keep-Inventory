@@ -1323,10 +1323,10 @@ function renderCount(){
     devOpen.clear();
     el.innerHTML='<h2>Nuevo inventario del día</h2>'
       +'<div class="card"><p class="muted">Llena el encabezado y empieza el conteo. Primero el <b>cuarto frío</b>, después la <b>cocina</b> (el refri es de la cocina) y al final <b>confirmas el kardex</b> (lo que marca el sistema). En cada parte aparecen todos los productos, por si las moscas.</p>'
-      +'<label class="f">Sucursal</label><input type="text" id="h-sucursal" placeholder="Ej. Lerdo centro" value="'+esc(S.prefs.sucursal)+'">'
+      +'<label class="f">Sucursal</label><input type="text" id="h-sucursal" placeholder="Viene de tu cuenta" value="'+esc(S.prefs.sucursal)+'" readonly>'
       +'<label class="f">Turno</label><input type="text" id="h-turno" placeholder="Ej. Matutino" value="'+esc(S.prefs.turno)+'">'
       +'<label class="f">Hecho por</label><input type="text" id="h-hechopor" placeholder="Ej. Juan" value="'+esc(S.prefs.hechoPor||"")+'">'
-      +((S.prefs.sucursal||S.prefs.turno)?'<p class="note">La sucursal y el turno ya vienen llenos con lo guardado en Configuración. Si hoy te toca otra, cámbialos aquí: solo vale para este inventario.</p>':"")
+      +'<p class="note">La sucursal viene de tu cuenta y no se puede cambiar aquí. El turno viene por defecto; si hoy te toca otro, cámbialo aquí: solo vale para este inventario.</p>'
       +'<div class="grid2"><div><label class="f">Fecha</label><input type="date" id="h-fecha" value="'+esc(isoDate(new Date()))+'"></div>'
       +'<div><label class="f">Hora</label><input type="time" id="h-hora" value="'+esc(hhmm(new Date()))+'"></div></div>'
       +'<button class="btn primary" id="btn-start">Empezar conteo → Cuarto frío</button>'
@@ -2051,8 +2051,8 @@ function renderConfig(){
     +'</div>';
   if(tab==="general"){
     h+='<h3 class="sec">Sucursal y turno</h3>'
-    +'<div class="card"><p class="muted">Se configuran una vez y quedan guardados: cada inventario nuevo ya trae la sucursal y el turno llenos, solo para confirmarlos. Si un día te toca otra sucursal u otro turno, cámbialos en el encabezado de ese inventario (solo vale para ese día). La fecha y la hora se ponen solas con las de hoy.</p>'
-    +'<label class="f">Sucursal</label><input type="text" id="pref-sucursal" data-pref="sucursal" placeholder="Ej. Filadelfia" value="'+esc(S.prefs.sucursal)+'">'
+    +'<div class="card"><p class="muted">La sucursal viene de tu cuenta (la asigna el gerente) y no se puede cambiar aquí. El turno viene por defecto ("1 y 2") para todos: cámbialo aquí o en el encabezado de un inventario (solo vale para ese día). La fecha y la hora se ponen solas con las de hoy.</p>'
+    +'<label class="f">Sucursal</label><input type="text" id="pref-sucursal" value="'+esc(S.prefs.sucursal)+'" readonly>'
     +'<label class="f">Turno</label><input type="text" id="pref-turno" data-pref="turno" placeholder="Ej. Matutino" value="'+esc(S.prefs.turno)+'"></div>'
     +'<h3 class="sec">Tamaño de letra</h3>'
     +'<div class="card"><p class="muted">Agranda (o achica) las letras de toda la app en este teléfono. Solo vale para este dispositivo: si otra persona usa la app en su teléfono, pone el tamaño que le convenga ahí. El PDF no cambia.</p>'
