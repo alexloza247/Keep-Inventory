@@ -1775,143 +1775,10 @@ function copySheet(){
   copyText(sheetText(rec),"Hoja copiada");
 }
 
-/* ============ Importar / exportar inventarios (Historial) ============ */
-/* Exporta todos los inventarios guardados a un archivo .txt (con el JSON
-   adentro, igual que el respaldo de Control de Finanzas) para respaldarlos
-   o pasarlos a otro teléfono, y los importa de vuelta. El contenido es
-   {app:"keepinventory", type:"inventarios", version:1, exportedAt, history:[...]}.
-   En la app (Capacitor) el WebView no descarga enlaces <a download>: el archivo
-   se guarda directo en Descargas/KeepInventory con el plugin BackupDownload
-   (el mismo de Control de Finanzas). En el navegador se descarga el archivo. */
-const HIST_EXPORT_FOLDER="KeepInventory";
-function histFileName(){
-  return "keepinventory-inventarios-"+isoDate(new Date())+".txt";
-}
-function histExportPayload(records){
-  return {app:"keepinventory",type:"inventarios",version:1,exportedAt:Date.now(),history:records||S.history};
-}
-function hasCapBackupDownload(){try{var C=window.Capacitor;return !!(C&&C.Plugins&&C.Plugins.BackupDownload&&C.Plugins.BackupDownload.save)}catch(e){return false}}
-function downloadHistFile(txt,fname){
-  try{
-    var url=null;
-    try{url=URL.createObjectURL(new Blob([txt],{type:"text/plain"}));}catch(e){}
-    var a=document.createElement("a");
-    a.href=url||("data:application/json;charset=utf-8,"+encodeURIComponent(txt));
-    a.download=fname;
-    document.body.appendChild(a);a.click();
-    setTimeout(function(){try{URL.revokeObjectURL(url)}catch(e){}a.remove();},200);
-    return true;
-  }catch(e){return false}
-}
-function shareHistFile(txt,fname,count){
-  try{
-    var file=new File([txt],fname,{type:"text/plain"});
-    if(navigator.canShare&&navigator.canShare({files:[file]})){
-      navigator.share({files:[file],title:"Inventarios KeepInventory"}).then(function(){toast("Elige dónde guardar tus inventarios")}).catch(function(){});
-      return true;
-    }
-  }catch(e){}
-  if(downloadHistFile(txt,fname)){toast("Inventarios exportados ("+count+")");return true;}
-  toast("No se pudo exportar");
-  return false;
-}
-/* Guarda el archivo de inventarios: en la app con el plugin nativo a
-   Descargas/KeepInventory; si falla o no está, menú de compartir y, en el
-   navegador, descarga directa. count = cuántos inventarios trae el archivo. */
-function saveHistFile(txt,fname,count){
-  if(hasCapBackupDownload()){
-    try{
-      var p=window.Capacitor.Plugins.BackupDownload.save({filename:fname,data:txt,folder:HIST_EXPORT_FOLDER});
-      if(p&&p.then){p.then(function(){toast(count+" inventario"+(count===1?"":"s")+" guardado"+(count===1?"":"s")+" en Descargas/"+HIST_EXPORT_FOLDER)},function(){shareHistFile(txt,fname,count)});return;}
-    }catch(e){}
-  }
-  shareHistFile(txt,fname,count);
-}
-function exportHist(){
-  if(!S.history.length){toast("No hay inventarios para exportar");return;}
-  saveHistFile(JSON.stringify(histExportPayload()),histFileName(),S.history.length);
-}
-/* Exporta UN solo inventario elegido de la lista (el archivo trae solo ese). */
-function exportHistOne(id){
-  var rec=S.history.find(function(r){return r.id===id;});
-  if(!rec){toast("No se encontró ese inventario");return;}
-  var hdr=rec.header||{};
-  var fecha=/^\d{4}-\d{2}-\d{2}$/.test(hdr.fecha||"")?hdr.fecha:isoDate(new Date());
-  saveHistFile(JSON.stringify(histExportPayload([rec])),"keepinventory-inventario-"+fecha+".txt",1);
-}
-/* Limpia un inventario importado: estructura mínima válida (encabezado,
-   conteos por parte, kardex, dev, devmer, sabores) con valores por defecto.
-   Lo que no sea objeto se rechaza (null). */
-function cleanHistRecord(raw){
-  if(!raw||typeof raw!=="object"||Array.isArray(raw)) return null;
-  var r={};
-  var h=(raw.header&&typeof raw.header==="object"&&!Array.isArray(raw.header))?raw.header:{};
-  r.header={sucursal:String(h.sucursal||""),turno:String(h.turno||""),fecha:String(h.fecha||""),hora:String(h.hora||"")};
-  r.parts=(raw.parts&&typeof raw.parts==="object"&&!Array.isArray(raw.parts))?raw.parts:{"1":{},"2":{}};
-  if(!r.parts["1"]||typeof r.parts["1"]!=="object"||Array.isArray(r.parts["1"])) r.parts["1"]={};
-  if(!r.parts["2"]||typeof r.parts["2"]!=="object"||Array.isArray(r.parts["2"])) r.parts["2"]={};
-  r.kardex=(raw.kardex&&typeof raw.kardex==="object"&&!Array.isArray(raw.kardex))?raw.kardex:{};
-  r.flavors=(raw.flavors&&typeof raw.flavors==="object"&&!Array.isArray(raw.flavors))?raw.flavors:{};
-  r.dev=(raw.dev&&typeof raw.dev==="object"&&!Array.isArray(raw.dev))?raw.dev:{};
-  r.devmer=(raw.devmer&&typeof raw.devmer==="object"&&!Array.isArray(raw.devmer))?raw.devmer:{};
-  r.createdAt=num(raw.createdAt)||Date.now();
-  r.savedAt=num(raw.savedAt)||r.createdAt;
-  r.id=(typeof raw.id==="string"&&raw.id)?raw.id:("inv-"+Date.now()+"-"+Math.random().toString(36).slice(2,8));
-  if(raw.explosion&&typeof raw.explosion==="object") r.explosion=raw.explosion;
-  return r;
-}
-/* Importa inventarios desde el contenido ya parseado de un archivo exportado.
-   Acepta el formato de exportación ({history:[...]}) o una lista simple de
-   inventarios. Los que ya están en el historial (mismo id) se omiten; los
-   nuevos se agregan y el historial queda ordenado del más reciente al más
-   viejo. Devuelve {added, skipped} o null si el contenido no es válido. */
-function importHistData(data){
-  var arr=null;
-  if(Array.isArray(data)) arr=data;
-  else if(data&&typeof data==="object"&&Array.isArray(data.history)) arr=data.history;
-  if(!arr) return null;
-  var existing={};
-  S.history.forEach(function(r){existing[r.id]=true;});
-  var added=0,skipped=0;
-  arr.forEach(function(raw){
-    var rec=cleanHistRecord(raw);
-    if(!rec){skipped++;return;}
-    if(existing[rec.id]){skipped++;return;}
-    existing[rec.id]=true;
-    migrateCaneloRecord(rec);
-    S.history.push(rec);
-    added++;
-  });
-  if(added){
-    S.history.sort(function(a,b){return num(b.savedAt||b.createdAt)-num(a.savedAt||a.createdAt);});
-    save();
-  }
-  return {added:added,skipped:skipped};
-}
-function importHistFile(file){
-  if(!file) return;
-  var reader=new FileReader();
-  reader.onload=function(){
-    var res=null;
-    try{res=importHistData(JSON.parse(reader.result));}catch(e){res=null;}
-    if(!res){toast("El archivo no es un respaldo de inventarios válido");return;}
-    if(!res.added){
-      toast(res.skipped?"Esos inventarios ya están en el historial":"No se importó ningún inventario");
-      return;
-    }
-    renderHistory();
-    syncReconcile();
-    toast(res.added+" inventario"+(res.added===1?"":"s")+" importado"+(res.added===1?"":"s")+(res.skipped?" · "+res.skipped+" ya existían":""));
-  };
-  reader.onerror=function(){toast("No se pudo leer el archivo");};
-  reader.readAsText(file);
-}
-
 /* ============ Vista Historial ============ */
 function renderHistory(){
   const el=document.getElementById("view-history");
   let h="<h2>Historial</h2>";
-  h+='<div class="card"><div class="row"><button class="btn small secondary" id="btn-export-hist">📤 Exportar inventarios</button><button class="btn small secondary" id="btn-import-hist">📥 Importar inventarios</button></div><p class="muted" style="margin-top:8px">Exporta tus inventarios guardados a un archivo para respaldarlos o pasarlos a otro teléfono. Con Importar los agregas de vuelta.</p><input type="file" id="hist-import-file" accept=".json,.txt,application/json,text/plain" style="display:none"></div>';
   if(!S.history.length){
     h+='<div class="card"><p class="muted">Aún no hay inventarios guardados. Cuando termines un conteo, guárdalo desde la <b>Hoja final</b>.</p></div>';
   }
@@ -1922,26 +1789,14 @@ function renderHistory(){
       +'<span class="muted">'+esc(hdr.sucursal||"Sin sucursal")+' · '+esc(hdr.hora||"")+' · '+counted+' productos con inventario'+(rec._by?' · por '+esc(rec._by):'')+'</span>'
       +'<div class="row" style="margin-top:8px"><button class="btn small primary" data-view-hist="'+rec.id+'">Ver hoja</button>'
       +'<button class="btn small secondary" data-edit-hist="'+rec.id+'">✏️ Editar</button>'
-      +'<button class="btn small secondary" data-exp-hist="'+rec.id+'">📤 Exportar</button>'
       +'<button class="btn small ghost" data-del-hist="'+rec.id+'">Borrar</button></div></div>';
   });
   el.innerHTML=h;
-  const be=document.getElementById("btn-export-hist");
-  if(be) be.addEventListener("click",exportHist);
-  const bi=document.getElementById("btn-import-hist");
-  const fi=document.getElementById("hist-import-file");
-  if(bi&&fi){
-    bi.addEventListener("click",()=>fi.click());
-    fi.addEventListener("change",()=>{importHistFile(fi.files&&fi.files[0]);fi.value="";});
-  }
   el.querySelectorAll("[data-view-hist]").forEach(b=>b.addEventListener("click",()=>{
     ui.histId=b.dataset.viewHist; show("sheet");
   }));
   el.querySelectorAll("[data-edit-hist]").forEach(b=>b.addEventListener("click",()=>{
     editHist(b.dataset.editHist);
-  }));
-  el.querySelectorAll("[data-exp-hist]").forEach(b=>b.addEventListener("click",()=>{
-    exportHistOne(b.dataset.expHist);
   }));
   el.querySelectorAll("[data-del-hist]").forEach(b=>b.addEventListener("click",()=>{
     if(confirm("¿Borrar este inventario guardado?")){
@@ -2848,4 +2703,4 @@ document.getElementById("btn-welcome-later").addEventListener("click",skipWelcom
 document.getElementById("welcome").addEventListener("click",e=>{ if(e.target.id==="welcome") skipWelcome(); });
 maybeShowWelcome();
 initSync();
-window.QH={get S(){return S;},scrollPos,PRODUCTS,SECTIONS,FLAVORS,RECIPES,DEFAULT_RECIPES,EXPLOSION_PRODUCTS,partTotal,invTotal,difOf,fmt,defaultCfg,sheetText,show,renderCount,renderSheet,renderHistory,renderConfig,flavorTotal,flavorPartTotal,flavorCellValue,tortillaPerBox,boxesPartTotal,partHasFlavors,bagTypesOf,boxesFlavorPart,partialFlavorPart,partialsOfTypePart,vaciasPart,vaciasTotal,printSheetHtml,renderPrintSheet,exportCfgText,importCfg,shareCfg,cleanCfg,cleanRecipes,recipesOf,explosionTotals,explosionOf,explosionBreakdown,sectionStops,nearestStop,updateThumb,maxScroll,b64encode,b64decode,compatCfg,compatDraftCanelo,maybeShowWelcome,saveWelcome,skipWelcome,prefsMissing,normText,applyCfgSearch,hasCapPrintSheet,printSheetNative,FONT_SIZES,applyFontSize,updateCountHeadTop,editHist,draftHasData,histExportPayload,cleanHistRecord,importHistData,exportHist,exportHistOne,importHistFile,histFileName,migrateCaneloRecord,sbReady,syncStatusText,syncSectionHtml,mergeRemoteRows,syncReconcile,syncPushRecord,syncDeleteRecord,syncSignIn,syncSignOut,initSync,saveToHistory,stableStr,touchCfg,syncPushConfig,syncPullConfig,applyRemoteConfig,syncEmailFromUser,syncUserLabel};
+window.QH={get S(){return S;},scrollPos,PRODUCTS,SECTIONS,FLAVORS,RECIPES,DEFAULT_RECIPES,EXPLOSION_PRODUCTS,partTotal,invTotal,difOf,fmt,defaultCfg,sheetText,show,renderCount,renderSheet,renderHistory,renderConfig,flavorTotal,flavorPartTotal,flavorCellValue,tortillaPerBox,boxesPartTotal,partHasFlavors,bagTypesOf,boxesFlavorPart,partialFlavorPart,partialsOfTypePart,vaciasPart,vaciasTotal,printSheetHtml,renderPrintSheet,exportCfgText,importCfg,shareCfg,cleanCfg,cleanRecipes,recipesOf,explosionTotals,explosionOf,explosionBreakdown,sectionStops,nearestStop,updateThumb,maxScroll,b64encode,b64decode,compatCfg,compatDraftCanelo,maybeShowWelcome,saveWelcome,skipWelcome,prefsMissing,normText,applyCfgSearch,hasCapPrintSheet,printSheetNative,FONT_SIZES,applyFontSize,updateCountHeadTop,editHist,draftHasData,migrateCaneloRecord,sbReady,syncStatusText,syncSectionHtml,mergeRemoteRows,syncReconcile,syncPushRecord,syncDeleteRecord,syncSignIn,syncSignOut,initSync,saveToHistory,stableStr,touchCfg,syncPushConfig,syncPullConfig,applyRemoteConfig,syncEmailFromUser,syncUserLabel};
