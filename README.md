@@ -2,7 +2,7 @@
 
 App web para digitalizar la **hojita del inventario del día** de **Fanáticos de la Pizza**, que se llena a la hora de cerrar.
 
-Corre en el navegador del celular (o en GitHub Pages). Los datos se guardan en ese navegador (localStorage); con una cuenta por empleado, los inventarios y la configuración de la sucursal también se sincronizan en tiempo real con Supabase.
+Corre en el navegador del celular (o en GitHub Pages). Los datos se guardan en ese navegador (localStorage); con la cuenta de la sucursal (inicio de sesión por nombre de usuario, sin registro abierto: las cuentas las crea el gerente en Supabase), los inventarios y la configuración también se sincronizan en tiempo real con Supabase.
 
 ## Cómo se usa
 

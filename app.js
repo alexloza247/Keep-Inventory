@@ -2482,7 +2482,7 @@ function renderPrintSheet(rec){
 const SUPABASE_URL="https://edbkdmyiydnscvkenplp.supabase.co";
 const SUPABASE_KEY="sb_publishable_B96vKWPFFVNNc6J5WTJbHQ_h-MaMjLR";
 const SYNC_LS="quesihelper_sync";
-let syncClient=null,syncUser=null,syncProfile=null,syncChannel=null,syncSubBranch="",syncStatus="off",syncBusy=false,syncMode="signin",cfgPushTimer=null;
+let syncClient=null,syncUser=null,syncProfile=null,syncChannel=null,syncSubBranch="",syncStatus="off",syncBusy=false,cfgPushTimer=null;
 function sbReady(){ return !!(window.supabase&&window.supabase.createClient); }
 function sb(){
   if(!syncClient&&sbReady()){
@@ -2492,7 +2492,24 @@ function sb(){
 }
 function syncLoadProfile(){ try{ syncProfile=JSON.parse(localStorage.getItem(SYNC_LS))||null; }catch(e){ syncProfile=null; } }
 function saveSyncProfile(){ try{ if(syncProfile) localStorage.setItem(SYNC_LS,JSON.stringify(syncProfile)); else localStorage.removeItem(SYNC_LS); }catch(e){} }
-function syncBranch(){ return (S.prefs.sucursal||"").trim(); }
+function syncBranch(){ return ((syncProfile&&syncProfile.branch)||S.prefs.sucursal||"").trim(); }
+const SYNC_USER_DOMAIN="keepinventory.local";
+/* Inicio de sesión por nombre de usuario: la app convierte el usuario a un
+   correo interno (usuario@keepinventory.local) que Supabase entiende; la
+   persona solo escribe su usuario. Si escribe un correo completo (con @),
+   se usa tal cual (cuentas viejas). */
+function syncEmailFromUser(u){
+  const s=(u||"").trim().toLowerCase();
+  if(!s) return "";
+  if(s.indexOf("@")>=0) return s;
+  if(!/^[a-z0-9._-]+$/.test(s)) return null;
+  return s+"@"+SYNC_USER_DOMAIN;
+}
+function syncUserLabel(){
+  const e=(syncUser&&syncUser.email)||"";
+  const suf="@"+SYNC_USER_DOMAIN;
+  return e.endsWith(suf)?e.slice(0,-suf.length):e;
+}
 function syncName(){ return (syncProfile&&syncProfile.name)||""; }
 function renderSyncStatus(){
   const el=document.getElementById("sync-status");
@@ -2511,21 +2528,17 @@ function syncStatusText(){
 }
 function syncSectionHtml(){
   let h='<h3 class="sec">Sincronización</h3><div class="card">'
-    +'<p class="muted">Con una cuenta por empleado, los inventarios de tu sucursal se comparten en tiempo real entre los teléfonos del equipo. Sin cuenta, todo sigue funcionando local en este teléfono.</p>'
+    +'<p class="muted">Con la cuenta de la sucursal, los inventarios se comparten en tiempo real entre los teléfonos del equipo. Sin sesión, todo sigue funcionando local en este teléfono.</p>'
     +'<p class="note" id="sync-status">'+esc(syncStatusText())+'</p>';
   if(!sbReady()){ h+='</div>'; return h; }
   if(!syncUser){
-    h+='<div class="parttabs cfgtabs" style="margin:2px 0 10px">'
-      +'<button data-syncmode="signin" class="'+(syncMode==="signin"?"on":"")+'">Iniciar sesión</button>'
-      +'<button data-syncmode="signup" class="'+(syncMode==="signup"?"on":"")+'">Crear cuenta</button></div>'
-      +'<label class="f">Correo</label><input type="email" id="sync-email" placeholder="tu@correo.com" autocomplete="username">'
+    h+='<label class="f">Usuario</label><input type="text" id="sync-user" placeholder="Ej. gerente-filadelfia" autocomplete="username">'
       +'<label class="f">Contraseña</label>'
       +'<div class="pw-field"><input type="password" id="sync-pass" placeholder="Mínimo 6 caracteres" autocomplete="current-password"><button class="pw-eye" id="btn-sync-eye" type="button">Ver</button></div>'
-      +(syncMode==="signup"?'<label class="f">Tu nombre</label><input type="text" id="sync-name" placeholder="Ej. Alejandro" value="'+esc(syncProfile&&syncProfile.name?syncProfile.name:"")+'">':'')
-      +'<div class="row" style="margin-top:10px"><button class="btn primary" id="btn-sync-submit">'+(syncMode==="signup"?"Crear cuenta":"Iniciar sesión")+'</button></div>'
-      +'<p class="note" style="margin-top:8px">'+(syncMode==="signup"?"Ten tu sucursal configurada en la pestaña General. La cuenta se crea al instante y ya puedes sincronizar.":"¿No tienes cuenta? Toca «Crear cuenta» arriba.")+'</p>';
+      +'<div class="row" style="margin-top:10px"><button class="btn primary" id="btn-sync-submit">Iniciar sesión</button></div>'
+      +'<p class="note" style="margin-top:8px">Tu gerente te da el usuario y la contraseña de la sucursal.</p>';
   } else {
-    h+='<p class="muted">Sesión: <b>'+esc(syncName()||syncUser.email||"")+'</b>'+(syncUser.email?' · '+esc(syncUser.email):'')+'</p>'
+    h+='<p class="muted">Sesión: <b>'+esc(syncUserLabel()||syncName()||"")+'</b></p>'
       +'<div class="row"><button class="btn secondary" id="btn-sync-now">Sincronizar ahora</button><button class="btn ghost" id="btn-sync-signout">Cerrar sesión</button></div>';
   }
   h+='</div>';
@@ -2533,18 +2546,7 @@ function syncSectionHtml(){
 }
 function bindSyncSection(){
   const sbm=document.getElementById("btn-sync-submit");
-  if(sbm) sbm.addEventListener("click",()=>{ if(syncMode==="signup") syncSignUp(); else syncSignIn(); });
-  document.querySelectorAll("[data-syncmode]").forEach(b=>b.addEventListener("click",()=>{
-    if(syncMode===b.dataset.syncmode) return;
-    const em=(document.getElementById("sync-email")||{}).value||"";
-    const pw=(document.getElementById("sync-pass")||{}).value||"";
-    const nm=(document.getElementById("sync-name")||{}).value||"";
-    syncMode=b.dataset.syncmode;
-    renderConfig();
-    const ei=document.getElementById("sync-email"); if(ei) ei.value=em;
-    const pi=document.getElementById("sync-pass"); if(pi) pi.value=pw;
-    const ni=document.getElementById("sync-name"); if(ni&&nm) ni.value=nm;
-  }));
+  if(sbm) sbm.addEventListener("click",syncSignIn);
   const eye=document.getElementById("btn-sync-eye");
   if(eye) eye.addEventListener("click",()=>{
     const pi=document.getElementById("sync-pass");
@@ -2563,9 +2565,9 @@ function bindSyncSection(){
     vc.addEventListener("keydown",e=>{
       if(e.key!=="Enter") return;
       const id=e.target&&e.target.id;
-      if(id==="sync-email"||id==="sync-pass"||id==="sync-name"){
+      if(id==="sync-user"||id==="sync-pass"){
         e.preventDefault();
-        if(syncMode==="signup") syncSignUp(); else syncSignIn();
+        syncSignIn();
       }
     });
   }
@@ -2575,16 +2577,19 @@ async function syncEnsureProfileRow(){
   const branch=syncBranch();
   if(!branch) return;
   try{
-    const {error}=await sb().from("profiles").upsert({id:syncUser.id,email:syncUser.email||null,name:syncName()||syncUser.email||"Empleado",branch:branch},{onConflict:"id"});
+    /* La sucursal del perfil NO se sobrescribe: con cuenta compartida por
+       sucursal, la sucursal queda amarrada a la cuenta, no al teléfono. */
+    const {data:existing}=await sb().from("profiles").select("id,branch").eq("id",syncUser.id).maybeSingle();
+    if(existing&&existing.branch) return;
+    const {error}=await sb().from("profiles").upsert({id:syncUser.id,email:syncUser.email||null,name:syncName()||syncUserLabel()||"Empleado",branch:branch},{onConflict:"id"});
     if(error) throw error;
   }catch(e){ console.warn("sync profile",e); }
 }
 async function syncPushRecord(rec){
   if(!syncUser||!rec||!rec.id) return false;
-  const branch=(rec.header&&rec.header.sucursal)||syncBranch();
+  const branch=syncBranch()||((rec.header&&rec.header.sucursal)||"");
   if(!branch) return false;
-  const name=syncName();
-  if(name) rec._by=name;
+  if(!rec._by){ const name=syncName(); if(name) rec._by=name; }
   try{
     const {error}=await sb().from("inventories").upsert({
       id:rec.id,
@@ -2775,37 +2780,12 @@ function syncSubscribe(){
     })
     .subscribe();
 }
-async function syncSignUp(){
-  const email=(document.getElementById("sync-email")||{}).value||"";
-  const pass=(document.getElementById("sync-pass")||{}).value||"";
-  const name=((document.getElementById("sync-name")||{}).value||"").trim();
-  if(!email||!pass){ toast("Escribe correo y contraseña"); return; }
-  if(pass.length<6){ toast("La contraseña debe tener al menos 6 caracteres"); return; }
-  if(!name){ toast("Escribe tu nombre"); return; }
-  if(!syncBranch()){ toast("Primero configura tu sucursal en la pestaña General"); return; }
-  const btn=document.getElementById("btn-sync-submit");
-  if(btn){ btn.disabled=true; btn.textContent="Un momento…"; }
-  try{
-    const {data,error}=await sb().auth.signUp({email:email,password:pass});
-    if(error) throw error;
-    syncProfile={id:(data.user&&data.user.id)||null,email:email,name:name,branch:syncBranch()};
-    saveSyncProfile();
-    if(data.session){
-      syncUser=data.session.user;
-      await syncEnsureProfileRow();
-      await syncReconcile();
-      syncSubscribe();
-      toast("Cuenta creada — sincronización activa");
-    } else {
-      toast("Revisa tu correo para confirmar la cuenta y luego inicia sesión");
-    }
-    renderConfig();
-  }catch(e){ toast("No se pudo crear la cuenta: "+(e.message||e)); if(btn){ btn.disabled=false; btn.textContent="Crear cuenta"; } }
-}
 async function syncSignIn(){
-  const email=(document.getElementById("sync-email")||{}).value||"";
+  const userRaw=(document.getElementById("sync-user")||{}).value||"";
   const pass=(document.getElementById("sync-pass")||{}).value||"";
-  if(!email||!pass){ toast("Escribe correo y contraseña"); return; }
+  if(!userRaw||!pass){ toast("Escribe usuario y contraseña"); return; }
+  const email=syncEmailFromUser(userRaw);
+  if(!email){ toast("Usuario no válido: usa letras, números, guion o punto"); return; }
   const btn=document.getElementById("btn-sync-submit");
   if(btn){ btn.disabled=true; btn.textContent="Un momento…"; }
   try{
@@ -2866,4 +2846,4 @@ document.getElementById("btn-welcome-later").addEventListener("click",skipWelcom
 document.getElementById("welcome").addEventListener("click",e=>{ if(e.target.id==="welcome") skipWelcome(); });
 maybeShowWelcome();
 initSync();
-window.QH={get S(){return S;},scrollPos,PRODUCTS,SECTIONS,FLAVORS,RECIPES,DEFAULT_RECIPES,EXPLOSION_PRODUCTS,partTotal,invTotal,difOf,fmt,defaultCfg,sheetText,show,renderCount,renderSheet,renderHistory,renderConfig,flavorTotal,flavorPartTotal,flavorCellValue,tortillaPerBox,boxesPartTotal,partHasFlavors,bagTypesOf,boxesFlavorPart,partialFlavorPart,partialsOfTypePart,vaciasPart,vaciasTotal,printSheetHtml,renderPrintSheet,exportCfgText,importCfg,shareCfg,cleanCfg,cleanRecipes,recipesOf,explosionTotals,explosionOf,explosionBreakdown,sectionStops,nearestStop,updateThumb,maxScroll,b64encode,b64decode,compatCfg,compatDraftCanelo,maybeShowWelcome,saveWelcome,skipWelcome,prefsMissing,normText,applyCfgSearch,hasCapPrintSheet,printSheetNative,FONT_SIZES,applyFontSize,updateCountHeadTop,editHist,draftHasData,histExportPayload,cleanHistRecord,importHistData,exportHist,exportHistOne,importHistFile,histFileName,migrateCaneloRecord,sbReady,syncStatusText,syncSectionHtml,mergeRemoteRows,syncReconcile,syncPushRecord,syncDeleteRecord,syncSignIn,syncSignUp,syncSignOut,initSync,saveToHistory,stableStr,touchCfg,syncPushConfig,syncPullConfig,applyRemoteConfig};
+window.QH={get S(){return S;},scrollPos,PRODUCTS,SECTIONS,FLAVORS,RECIPES,DEFAULT_RECIPES,EXPLOSION_PRODUCTS,partTotal,invTotal,difOf,fmt,defaultCfg,sheetText,show,renderCount,renderSheet,renderHistory,renderConfig,flavorTotal,flavorPartTotal,flavorCellValue,tortillaPerBox,boxesPartTotal,partHasFlavors,bagTypesOf,boxesFlavorPart,partialFlavorPart,partialsOfTypePart,vaciasPart,vaciasTotal,printSheetHtml,renderPrintSheet,exportCfgText,importCfg,shareCfg,cleanCfg,cleanRecipes,recipesOf,explosionTotals,explosionOf,explosionBreakdown,sectionStops,nearestStop,updateThumb,maxScroll,b64encode,b64decode,compatCfg,compatDraftCanelo,maybeShowWelcome,saveWelcome,skipWelcome,prefsMissing,normText,applyCfgSearch,hasCapPrintSheet,printSheetNative,FONT_SIZES,applyFontSize,updateCountHeadTop,editHist,draftHasData,histExportPayload,cleanHistRecord,importHistData,exportHist,exportHistOne,importHistFile,histFileName,migrateCaneloRecord,sbReady,syncStatusText,syncSectionHtml,mergeRemoteRows,syncReconcile,syncPushRecord,syncDeleteRecord,syncSignIn,syncSignOut,initSync,saveToHistory,stableStr,touchCfg,syncPushConfig,syncPullConfig,applyRemoteConfig,syncEmailFromUser,syncUserLabel};
