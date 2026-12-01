@@ -2631,6 +2631,8 @@ async function syncReconcile(){
   if(!branch){ syncStatus="needbranch"; renderSyncStatus(); return; }
   syncBusy=true; syncStatus="syncing"; renderSyncStatus();
   try{
+    if(!syncBranch()) await syncFetchProfile();
+    else applyProfileBranch(syncProfile&&syncProfile.branch);
     await syncEnsureProfileRow();
     const {data,error}=await sb().from("inventories").select("*").eq("branch",branch);
     if(error) throw error;
@@ -2702,7 +2704,7 @@ async function syncSignIn(userRaw,pass,btn){
     /* La sucursal del perfil manda: la cuenta queda amarrada a su
        sucursal, así el encabezado y la sincronización siempre usan la
        que corresponde (evita errores al asignar sucursales). */
-    if(syncProfile&&syncProfile.branch){ S.prefs.sucursal=syncProfile.branch; save(); }
+    applyProfileBranch(syncProfile&&syncProfile.branch);
     await syncEnsureProfileRow();
     await syncReconcile();
     syncSubscribe();
@@ -2719,6 +2721,29 @@ async function syncSignOut(){
   toast("Sesión cerrada");
   renderConfig();
   showLoginGate();
+}
+/* Deja la sucursal del perfil en prefs (la cuenta manda) y, si el
+   formulario de inventario nuevo está visible, lo refresca para que
+   muestre el nombre de la sucursal en lugar del texto de ayuda. */
+function applyProfileBranch(branch){
+  if(!branch||S.prefs.sucursal===branch) return;
+  S.prefs.sucursal=branch; save();
+  if(ui.view==="count"&&!S.draft) renderCount();
+}
+/* Trae el perfil del servidor: cubre el caso en que la fila del perfil
+   se creó después del inicio de sesión (la sucursal llega tarde). */
+async function syncFetchProfile(){
+  if(!syncUser) return false;
+  try{
+    const {data:prof}=await sb().from("profiles").select("*").eq("id",syncUser.id).maybeSingle();
+    if(prof){
+      syncProfile={id:prof.id,email:prof.email,name:prof.name,branch:prof.branch};
+      saveSyncProfile();
+      applyProfileBranch(prof.branch);
+      return true;
+    }
+  }catch(e){ console.warn("sync profile fetch",e); }
+  return false;
 }
 /* Pantalla de inicio de sesión obligatoria: al abrir la app sin sesión
    (y con Supabase disponible) se muestra a pantalla completa; solo se
@@ -2754,7 +2779,7 @@ async function initSync(){
     if(data&&data.session&&data.session.user){
       syncUser=data.session.user;
       const {data:prof}=await client.from("profiles").select("*").eq("id",syncUser.id).maybeSingle();
-      if(prof){ syncProfile={id:prof.id,email:prof.email,name:prof.name,branch:prof.branch}; saveSyncProfile(); if(prof.branch){ S.prefs.sucursal=prof.branch; save(); } }
+      if(prof){ syncProfile={id:prof.id,email:prof.email,name:prof.name,branch:prof.branch}; saveSyncProfile(); applyProfileBranch(prof.branch); }
       else if(syncProfile&&!syncProfile.id){ syncProfile.id=syncUser.id; saveSyncProfile(); }
       await syncEnsureProfileRow();
       await syncReconcile();
@@ -2784,4 +2809,4 @@ document.getElementById("btn-gate-eye").addEventListener("click",()=>{
   });
 });
 initSync();
-window.QH={get S(){return S;},scrollPos,PRODUCTS,SECTIONS,FLAVORS,RECIPES,DEFAULT_RECIPES,EXPLOSION_PRODUCTS,partTotal,invTotal,difOf,fmt,defaultCfg,sheetText,show,renderCount,renderSheet,renderHistory,renderConfig,flavorTotal,flavorPartTotal,flavorCellValue,tortillaPerBox,boxesPartTotal,partHasFlavors,bagTypesOf,boxesFlavorPart,partialFlavorPart,partialsOfTypePart,vaciasPart,vaciasTotal,printSheetHtml,renderPrintSheet,exportCfgText,importCfg,shareCfg,cleanCfg,cleanRecipes,recipesOf,explosionTotals,explosionOf,explosionBreakdown,sectionStops,nearestStop,updateThumb,maxScroll,b64encode,b64decode,compatCfg,compatDraftCanelo,normText,applyCfgSearch,hasCapPrintSheet,printSheetNative,FONT_SIZES,applyFontSize,updateCountHeadTop,editHist,draftHasData,migrateCaneloRecord,sbReady,syncStatusText,syncSectionHtml,mergeRemoteRows,syncReconcile,syncPushRecord,syncDeleteRecord,syncSignIn,syncSignOut,initSync,saveToHistory,stableStr,touchCfg,syncPushConfig,syncPullConfig,applyRemoteConfig,syncEmailFromUser,syncUserLabel};
+window.QH={get S(){return S;},scrollPos,PRODUCTS,SECTIONS,FLAVORS,RECIPES,DEFAULT_RECIPES,EXPLOSION_PRODUCTS,partTotal,invTotal,difOf,fmt,defaultCfg,sheetText,show,renderCount,renderSheet,renderHistory,renderConfig,flavorTotal,flavorPartTotal,flavorCellValue,tortillaPerBox,boxesPartTotal,partHasFlavors,bagTypesOf,boxesFlavorPart,partialFlavorPart,partialsOfTypePart,vaciasPart,vaciasTotal,printSheetHtml,renderPrintSheet,exportCfgText,importCfg,shareCfg,cleanCfg,cleanRecipes,recipesOf,explosionTotals,explosionOf,explosionBreakdown,sectionStops,nearestStop,updateThumb,maxScroll,b64encode,b64decode,compatCfg,compatDraftCanelo,normText,applyCfgSearch,hasCapPrintSheet,printSheetNative,FONT_SIZES,applyFontSize,updateCountHeadTop,editHist,draftHasData,migrateCaneloRecord,sbReady,syncStatusText,syncSectionHtml,mergeRemoteRows,syncReconcile,syncPushRecord,syncDeleteRecord,syncSignIn,syncSignOut,initSync,saveToHistory,stableStr,touchCfg,syncPushConfig,syncPullConfig,applyRemoteConfig,syncEmailFromUser,syncUserLabel,syncFetchProfile,applyProfileBranch};
