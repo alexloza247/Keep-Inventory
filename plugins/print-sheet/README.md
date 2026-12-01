@@ -2,7 +2,7 @@
 
 Imprime la hoja del día con el PrintManager de Android: abre el diálogo de
 impresión del sistema, donde se puede elegir **Guardar como PDF** o una
-impresora. Lo usa el botón **🖨️ Imprimir / PDF** de Quesi-Helper.
+impresora. Lo usa el botón **🖨️ Imprimir / PDF** de KeepInventory.
 
 ## Por qué existe
 

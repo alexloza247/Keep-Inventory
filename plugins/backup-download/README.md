@@ -1,9 +1,9 @@
 # backup-download (plugin local)
 
 Guarda un archivo directo en la carpeta **Descargas** del teléfono, dentro de
-la subcarpeta exclusiva **Quesi-Helper** (para no saturar Descargas con
+la subcarpeta exclusiva **KeepInventory** (para no saturar Descargas con
 archivos sueltos), sin abrir el menú de compartir. Lo usa la exportación de
-inventarios del Historial de Quesi-Helper (archivo `.json`).
+inventarios del Historial de KeepInventory (archivo `.json`).
 
 ## Por qué existe
 
@@ -17,7 +17,7 @@ hace directo.
 ## Cómo funciona
 
 - **Android 10+:** inserta el archivo con `MediaStore.Downloads` (nombre, tipo
-  MIME y ruta `Download/Quesi-Helper/`). No pide ningún permiso y el
+  MIME y ruta `Download/KeepInventory/`). No pide ningún permiso y el
   archivo aparece ahí con el nombre pedido (si ya existe uno igual, Android le
   agrega un sufijo y el plugin devuelve el nombre real guardado).
 - **Android 9 o menor:** crea la subcarpeta con `mkdirs()` dentro de la carpeta
@@ -33,9 +33,9 @@ hace directo.
 window.Capacitor.Plugins.BackupDownload.save({
   filename: 'respaldo-finanzas.txt',
   data: JSON.stringify(S),
-  folder: 'Quesi-Helper',
+  folder: 'KeepInventory',
 }).then(function (res) {
-  // res.uri, res.name (nombre real guardado en Descargas/Quesi-Helper)
+  // res.uri, res.name (nombre real guardado en Descargas/KeepInventory)
 });
 
 // Foto del ticket (imagen en base64 + su MIME)
@@ -44,7 +44,7 @@ window.Capacitor.Plugins.BackupDownload.save({
   data: base64SinPrefijo,
   base64: true,
   mime: 'image/jpeg',
-  folder: 'Quesi-Helper',
+  folder: 'KeepInventory',
 });
 ```
 
