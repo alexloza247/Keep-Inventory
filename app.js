@@ -720,7 +720,7 @@ function defaultCfg(){
    tamaño de letra (preferencia solo de pantalla, por dispositivo). No son
    parte de la configuración de productos: no se comparten con el texto
    QUESIHELPER-CONFIG:. */
-let S={cfg:defaultCfg(),history:[],draft:null,prefs:{sucursal:"Filadelfia",turno:"Matutino",fontSize:"normal",hechoPor:""}};
+let S={cfg:defaultCfg(),history:[],draft:null,prefs:{sucursal:"",turno:"1 y 2",fontSize:"normal",hechoPor:""}};
 let ui={view:"count",part:1,histId:null,cfgTab:"general",cfgSearch:""};
 function load(){
   try{
@@ -732,7 +732,7 @@ function load(){
         if(d.cfgTs) S.cfgTs=d.cfgTs;
         if(Array.isArray(d.history)) S.history=d.history;
         if(d.draft) S.draft=d.draft;
-        if(d.prefs){ S.prefs.sucursal=d.prefs.sucursal||"Filadelfia"; S.prefs.turno=d.prefs.turno||"Matutino"; S.prefs.hechoPor=d.prefs.hechoPor||""; const fs=["chico","normal","grande","muygrande"]; S.prefs.fontSize=fs.includes(d.prefs.fontSize)?d.prefs.fontSize:"normal"; }
+        if(d.prefs){ S.prefs.sucursal=d.prefs.sucursal||""; S.prefs.turno=d.prefs.turno||"1 y 2"; S.prefs.hechoPor=d.prefs.hechoPor||""; const fs=["chico","normal","grande","muygrande"]; S.prefs.fontSize=fs.includes(d.prefs.fontSize)?d.prefs.fontSize:"normal"; }
       }
     }
   }catch(e){}
@@ -852,10 +852,11 @@ function printSheetNative(){
     window.print();
   }
 }
-/* La sucursal y el turno ya no se piden al abrir: vienen por defecto
-   (Filadelfia / Matutino) para todos y se cambian en Configuración o
-   en el encabezado de cada inventario. Al iniciar sesión, la sucursal
-   del perfil manda (la cuenta queda amarrada a su sucursal). */
+/* La sucursal y el turno ya no se piden al abrir. La sucursal NO tiene
+   un valor genérico: es la que le corresponde a cada usuario según su
+   cuenta (la sucursal del perfil manda al iniciar sesión); el turno
+   viene por defecto ("1 y 2") para todos y se cambia en Configuración
+   o en el encabezado de cada inventario. */
 function newDraft(){
   const now=new Date();
   return {header:{sucursal:"",turno:"",fecha:isoDate(now),hora:hhmm(now),hechoPor:""},parts:{"1":{},"2":{}},kardex:{},flavors:{},dev:{},devmer:{},createdAt:Date.now()};
