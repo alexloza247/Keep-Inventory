@@ -721,7 +721,7 @@ function defaultCfg(){
    parte de la configuración de productos: no se comparten con el texto
    QUESIHELPER-CONFIG:. */
 let S={cfg:defaultCfg(),history:[],draft:null,prefs:{sucursal:"",turno:"",welcomeAsked:false,fontSize:"normal"}};
-let ui={view:"count",part:1,histId:null,cfgTab:"inventario",cfgSearch:""};
+let ui={view:"count",part:1,histId:null,cfgTab:"general",cfgSearch:""};
 function load(){
   try{
     const raw=localStorage.getItem(LS);
@@ -729,6 +729,7 @@ function load(){
       const d=JSON.parse(raw);
       if(d&&typeof d==="object"){
         if(d.cfg) S.cfg=Object.assign(defaultCfg(),d.cfg);
+        if(d.cfgTs) S.cfgTs=d.cfgTs;
         if(Array.isArray(d.history)) S.history=d.history;
         if(d.draft) S.draft=d.draft;
         if(d.prefs){ S.prefs.sucursal=d.prefs.sucursal||""; S.prefs.turno=d.prefs.turno||""; S.prefs.welcomeAsked=!!d.prefs.welcomeAsked; const fs=["chico","normal","grande","muygrande"]; S.prefs.fontSize=fs.includes(d.prefs.fontSize)?d.prefs.fontSize:"normal"; }
@@ -2066,7 +2067,7 @@ function importCfg(){
   }
   S.cfg=base;
   compatCfg();
-  save();
+  touchCfg();
   renderConfig();
   toast("Configuración importada");
 }
@@ -2076,11 +2077,10 @@ function cfgGroupDefaults(group){
   if(group==="contable") return {group:"contable",inPackage:false,qtyPerPackage:null,qtyPerPackageEsp:null,weighBag:false,weightPerPiece:null,envSize:null,envUnit:"kg",useTare:false,tareWeight:null};
   return {group:"nocontable",inPackage:false,qtyPerPackage:null,qtyPerPackageEsp:null,bagTypes:[],envSize:null,envUnit:"kg",useTare:false,tareWeight:null};
 }
-/* Sub-pestañas de Configuración: el bloque de compartir/importar, la
-   sucursal y el turno, y el tamaño de letra quedan SIEMPRE visibles
-   arriba (no pertenecen a ninguna sub-pestaña); debajo, "Inventario"
-   trae la configuración de productos y el restablecer, y "Explosión"
-   trae las recetas. */
+/* Pestañas de Configuración: "General" (sucursal y turno, tamaño de
+   letra), "Inventario" (configuración de productos, buscador y
+   restablecer), "Explosión" (recetas), "Compartir" (compartir/importar
+   configuración) y "Sincronización" (cuenta y sincronizado). */
 function recipesConfigHtml(){
   const r=recipesOf();
   let h='<h3 class="sec">Explosión / Recetas</h3>'
@@ -2104,20 +2104,13 @@ function normText(s){
 /* Filtra la lista de productos de Configuración / Inventario según
    ui.cfgSearch, sin re-renderizar (el foco del buscador no se pierde):
    muestra solo los insumos cuyo nombre coincida, oculta las secciones
-   (Contables / No contables) y las secciones generales de arriba
-   (Sucursal y turno, Tamaño de letra) cuando no tienen coincidencias,
-   y muestra "Sin resultados" si nada coincide. */
+   (Contables / No contables) y muestra "Sin resultados" si nada coincide. */
 function applyCfgSearch(){
   const el=document.getElementById("view-config");
   if(!el) return;
   const q=normText(ui.cfgSearch||"");
   const si=document.getElementById("cfg-search");
   if(si&&si.value!==(ui.cfgSearch||"")) si.value=ui.cfgSearch||"";
-  const prefs=document.getElementById("cfg-prefs-wrap");
-  // Las secciones generales (Sucursal y turno, Tamaño de letra) solo se
-  // ocultan al buscar dentro de la sub-pestaña Inventario; en Explosión
-  // siempre se ven, aunque haya una búsqueda guardada.
-  if(prefs) prefs.hidden=q!==""&&(ui.cfgTab||"inventario")==="inventario";
   let visible=0;
   el.querySelectorAll(".cfg-prod[data-cfg]").forEach(div=>{
     const p=PRODUCTS.find(x=>x.id===div.dataset.cfg);
@@ -2136,11 +2129,27 @@ function applyCfgSearch(){
 }
 function renderConfig(){
   const el=document.getElementById("view-config");
-  const tab=ui.cfgTab||"inventario";
+  const tab=ui.cfgTab||"general";
   const fsCur=FONT_SIZES[S.prefs.fontSize]?S.prefs.fontSize:"normal";
   let h="<h2>Configuración</h2>"
     +'<p class="muted">Los valores se ponen una vez y quedan guardados hasta que los cambies aquí. Mover un insumo de grupo reinicia su método de conteo.</p>'
-    +'<h3 class="sec">Compartir configuración</h3>'
+    +'<div class="parttabs cfgtabs">'
+    +'<button data-cfgtab="general" class="'+(tab==="general"?"on":"")+'">General</button>'
+    +'<button data-cfgtab="inventario" class="'+(tab==="inventario"?"on":"")+'">Inventario</button>'
+    +'<button data-cfgtab="explosion" class="'+(tab==="explosion"?"on":"")+'">Explosión</button>'
+    +'<button data-cfgtab="compartir" class="'+(tab==="compartir"?"on":"")+'">Compartir</button>'
+    +'<button data-cfgtab="sync" class="'+(tab==="sync"?"on":"")+'">Sincronización</button>'
+    +'</div>';
+  if(tab==="general"){
+    h+='<h3 class="sec">Sucursal y turno</h3>'
+    +'<div class="card"><p class="muted">Se configuran una vez y quedan guardados: cada inventario nuevo ya trae la sucursal y el turno llenos, solo para confirmarlos. Si un día te toca otra sucursal u otro turno, cámbialos en el encabezado de ese inventario (solo vale para ese día). La fecha y la hora se ponen solas con las de hoy.</p>'
+    +'<label class="f">Sucursal</label><input type="text" id="pref-sucursal" data-pref="sucursal" placeholder="Ej. Filadelfia" value="'+esc(S.prefs.sucursal)+'">'
+    +'<label class="f">Turno</label><input type="text" id="pref-turno" data-pref="turno" placeholder="Ej. Matutino" value="'+esc(S.prefs.turno)+'"></div>'
+    +'<h3 class="sec">Tamaño de letra</h3>'
+    +'<div class="card"><p class="muted">Agranda (o achica) las letras de toda la app en este teléfono. Solo vale para este dispositivo: si otra persona usa la app en su teléfono, pone el tamaño que le convenga ahí. El PDF no cambia.</p>'
+    +'<div class="parttabs">'+["chico","normal","grande","muygrande"].map(k=>'<button data-fontsize="'+k+'" class="'+(fsCur===k?"on":"")+'">'+FONT_SIZES[k]+'</button>').join("")+'</div></div>';
+  } else if(tab==="compartir"){
+    h+='<h3 class="sec">Compartir configuración</h3>'
     +'<div class="card"><p class="muted">Comparte tu configuración con otra persona que use la app, para que no tenga que configurarlo todo de cero: grupos contable/no contable, cantidades por paquete (las dos de tortillas), tipos de bolsa, envases con su unidad y recipientes, y las recetas de la explosión.</p>'
     +'<button class="btn primary" id="btn-share-cfg">📤 Compartir configuración</button>'
     +'<label class="f">Texto de tu configuración (también se copia al compartir)</label>'
@@ -2148,17 +2157,10 @@ function renderConfig(){
     +'<label class="f">Importar configuración (pega aquí el texto que te compartieron)</label>'
     +'<textarea id="cfg-import-text" rows="3" style="width:100%;padding:10px 9px;font-size:calc(13px * var(--fs));border:1px solid #d6d3d1;border-radius:8px;background:#fff;color:#26221f" placeholder="QUESIHELPER-CONFIG:..."></textarea>'
     +'<p id="cfg-import-msg" class="note" style="margin:6px 0 0"></p>'
-    +'<button class="btn secondary" id="btn-import-cfg">📥 Importar configuración</button></div>'
-    +'<div id="cfg-prefs-wrap"><h3 class="sec">Sucursal y turno</h3>'
-    +'<div class="card"><p class="muted">Se configuran una vez y quedan guardados: cada inventario nuevo ya trae la sucursal y el turno llenos, solo para confirmarlos. Si un día te toca otra sucursal u otro turno, cámbialos en el encabezado de ese inventario (solo vale para ese día). La fecha y la hora se ponen solas con las de hoy.</p>'
-    +'<label class="f">Sucursal</label><input type="text" id="pref-sucursal" data-pref="sucursal" placeholder="Ej. Filadelfia" value="'+esc(S.prefs.sucursal)+'">'
-    +'<label class="f">Turno</label><input type="text" id="pref-turno" data-pref="turno" placeholder="Ej. Matutino" value="'+esc(S.prefs.turno)+'"></div>'
-    +'<h3 class="sec">Tamaño de letra</h3>'
-    +'<div class="card"><p class="muted">Agranda (o achica) las letras de toda la app en este teléfono. Solo vale para este dispositivo: si otra persona usa la app en su teléfono, pone el tamaño que le convenga ahí. El PDF no cambia.</p>'
-    +'<div class="parttabs">'+["chico","normal","grande","muygrande"].map(k=>'<button data-fontsize="'+k+'" class="'+(fsCur===k?"on":"")+'">'+FONT_SIZES[k]+'</button>').join("")+'</div></div>'
-    +syncSectionHtml()+'</div>'
-    +'<div class="parttabs"><button data-cfgtab="inventario" class="'+(tab==="inventario"?"on":"")+'">Inventario</button><button data-cfgtab="explosion" class="'+(tab==="explosion"?"on":"")+'">Explosión</button></div>';
-  if(tab==="explosion"){
+    +'<button class="btn secondary" id="btn-import-cfg">📥 Importar configuración</button></div>';
+  } else if(tab==="sync"){
+    h+=syncSectionHtml();
+  } else if(tab==="explosion"){
     h+=recipesConfigHtml();
   } else {
     h+='<div style="margin:10px 0 4px"><input type="search" id="cfg-search" placeholder="🔍 Buscar insumo..." value="'+esc(ui.cfgSearch||"")+'" autocomplete="off" style="width:100%;padding:10px 12px;font-size:calc(15px * var(--fs));border:1px solid #d6d3d1;border-radius:10px;background:#fff;color:#26221f"></div>'
@@ -2226,29 +2228,31 @@ function renderConfig(){
     const keepUnit=S.cfg[pid].envUnit;
     S.cfg[pid]=cfgGroupDefaults(ng);
     if(ng==="nocontable") S.cfg[pid].envUnit=keepUnit||"kg";
-    save(); renderConfig();
+    touchCfg(); renderConfig();
     toast("Insumo movido a "+(ng==="contable"?"Contables":"No contables"));
   }));
   el.querySelectorAll("[data-add-bag]").forEach(b=>b.addEventListener("click",()=>{
     const pid=b.dataset.addBag;
     if(!Array.isArray(S.cfg[pid].bagTypes)) S.cfg[pid].bagTypes=[];
     S.cfg[pid].bagTypes.push({name:"",size:null});
-    save(); renderConfig();
+    touchCfg(); renderConfig();
   }));
   el.querySelectorAll("[data-del-bag]").forEach(b=>b.addEventListener("click",()=>{
     const parts=b.dataset.delBag.split(":");
     const pid=parts[0], idx=parseInt(parts[1],10);
     if(Array.isArray(S.cfg[pid].bagTypes)) S.cfg[pid].bagTypes.splice(idx,1);
-    save(); renderConfig();
+    touchCfg(); renderConfig();
   }));
   const rb=document.getElementById("btn-reset-cfg");
   if(rb) rb.addEventListener("click",()=>{
     if(confirm("¿Restablecer todos los insumos a los valores iniciales?")){
-      S.cfg=defaultCfg(); save(); renderConfig(); toast("Configuración restablecida");
+      S.cfg=defaultCfg(); touchCfg(); renderConfig(); toast("Configuración restablecida");
     }
   });
-  document.getElementById("btn-share-cfg").addEventListener("click",shareCfg);
-  document.getElementById("btn-import-cfg").addEventListener("click",importCfg);
+  const bsc=document.getElementById("btn-share-cfg");
+  if(bsc) bsc.addEventListener("click",shareCfg);
+  const bic=document.getElementById("btn-import-cfg");
+  if(bic) bic.addEventListener("click",importCfg);
   // Buscador de insumos: filtra al teclear sin re-renderizar (no se pierde
   // el foco ni lo escrito); al re-renderizar por otro cambio, el filtro se
   // vuelve a aplicar con el texto guardado en ui.cfgSearch.
@@ -2271,7 +2275,7 @@ document.getElementById("view-config").addEventListener("input",e=>{
     if(!S.cfg.recipes[key]||typeof S.cfg.recipes[key]!=="object") S.cfg.recipes[key]=JSON.parse(JSON.stringify(DEFAULT_RECIPES[key]));
     const v=rp.value===""?null:parseFloat(rp.value);
     S.cfg.recipes[key][f]=(v!=null&&isFinite(v)&&v>=0)?v:null;
-    save(); return;
+    touchCfg(); return;
   }
   const inp=e.target.closest("[data-cfg-field]");
   if(!inp) return;
@@ -2282,7 +2286,7 @@ document.getElementById("view-config").addEventListener("input",e=>{
     if(!Array.isArray(types)||!types[idx]) return;
     if(f==="bagTypeName") types[idx].name=inp.value;
     else types[idx].size=(inp.value===""?null:inp.value);
-    save(); return;
+    touchCfg(); return;
   }
   if(f==="inPackage"||f==="useTare"||f==="weighBag"){
     S.cfg[pid][f]=inp.checked;
@@ -2294,11 +2298,11 @@ document.getElementById("view-config").addEventListener("input",e=>{
     if(f==="inPackage"&&!inp.checked) S.cfg[pid].weighBag=false;
     if(f==="useTare"&&inp.checked&&S.cfg[pid].tareWeight==null) S.cfg[pid].tareWeight=0;
     if(f==="weighBag"&&inp.checked&&num(S.cfg[pid].weightPerPiece)<=0) S.cfg[pid].weightPerPiece=0.009;
-    save(); renderConfig();
+    touchCfg(); renderConfig();
   } else if(f==="envUnit"){
-    S.cfg[pid][f]=inp.value; save();
+    S.cfg[pid][f]=inp.value; touchCfg();
   } else {
-    S.cfg[pid][f]=(inp.value===""?null:inp.value); save();
+    S.cfg[pid][f]=(inp.value===""?null:inp.value); touchCfg();
   }
 });
 document.getElementById("view-config").addEventListener("change",e=>{
@@ -2307,9 +2311,9 @@ document.getElementById("view-config").addEventListener("change",e=>{
   if(inp.dataset.cfgField==="inPackage"||inp.dataset.cfgField==="useTare"||inp.dataset.cfgField==="weighBag"){
     S.cfg[inp.dataset.pid][inp.dataset.cfgField]=inp.checked;
     if(inp.dataset.cfgField==="weighBag"&&inp.checked&&num(S.cfg[inp.dataset.pid].weightPerPiece)<=0) S.cfg[inp.dataset.pid].weightPerPiece=0.009;
-    save(); renderConfig();
+    touchCfg(); renderConfig();
   } else if(inp.dataset.cfgField==="envUnit"){
-    S.cfg[inp.dataset.pid].envUnit=inp.value; save();
+    S.cfg[inp.dataset.pid].envUnit=inp.value; touchCfg();
   }
 });
 
@@ -2469,7 +2473,7 @@ function renderPrintSheet(rec){
 const SUPABASE_URL="https://edbkdmyiydnscvkenplp.supabase.co";
 const SUPABASE_KEY="sb_publishable_B96vKWPFFVNNc6J5WTJbHQ_h-MaMjLR";
 const SYNC_LS="quesihelper_sync";
-let syncClient=null,syncUser=null,syncProfile=null,syncChannel=null,syncSubBranch="",syncStatus="off",syncBusy=false;
+let syncClient=null,syncUser=null,syncProfile=null,syncChannel=null,syncSubBranch="",syncStatus="off",syncBusy=false,syncMode="signin",cfgPushTimer=null;
 function sbReady(){ return !!(window.supabase&&window.supabase.createClient); }
 function sb(){
   if(!syncClient&&sbReady()){
@@ -2502,11 +2506,15 @@ function syncSectionHtml(){
     +'<p class="note" id="sync-status">'+esc(syncStatusText())+'</p>';
   if(!sbReady()){ h+='</div>'; return h; }
   if(!syncUser){
-    h+='<label class="f">Correo</label><input type="email" id="sync-email" placeholder="tu@correo.com" autocomplete="username">'
-      +'<label class="f">Contraseña</label><input type="password" id="sync-pass" placeholder="Mínimo 6 caracteres" autocomplete="current-password">'
-      +'<label class="f">Tu nombre (para crear cuenta)</label><input type="text" id="sync-name" placeholder="Ej. Alejandro" value="'+esc(syncProfile&&syncProfile.name?syncProfile.name:"")+'">'
-      +'<div class="row" style="margin-top:10px"><button class="btn primary" id="btn-sync-signin">Iniciar sesión</button><button class="btn secondary" id="btn-sync-signup">Crear cuenta</button></div>'
-      +'<p class="note" style="margin-top:8px">Para crear cuenta escribe tu nombre y ten tu sucursal configurada arriba. Si tu cuenta pide confirmación por correo, revisa tu bandeja y luego inicia sesión.</p>';
+    h+='<div class="parttabs cfgtabs" style="margin:2px 0 10px">'
+      +'<button data-syncmode="signin" class="'+(syncMode==="signin"?"on":"")+'">Iniciar sesión</button>'
+      +'<button data-syncmode="signup" class="'+(syncMode==="signup"?"on":"")+'">Crear cuenta</button></div>'
+      +'<label class="f">Correo</label><input type="email" id="sync-email" placeholder="tu@correo.com" autocomplete="username">'
+      +'<label class="f">Contraseña</label>'
+      +'<div style="display:flex;gap:6px;align-items:center"><input type="password" id="sync-pass" placeholder="Mínimo 6 caracteres" autocomplete="current-password" style="flex:1;min-width:0"><button class="btn small ghost" id="btn-sync-eye" type="button">Ver</button></div>'
+      +(syncMode==="signup"?'<label class="f">Tu nombre</label><input type="text" id="sync-name" placeholder="Ej. Alejandro" value="'+esc(syncProfile&&syncProfile.name?syncProfile.name:"")+'">':'')
+      +'<div class="row" style="margin-top:10px"><button class="btn primary" id="btn-sync-submit">'+(syncMode==="signup"?"Crear cuenta":"Iniciar sesión")+'</button></div>'
+      +'<p class="note" style="margin-top:8px">'+(syncMode==="signup"?"Ten tu sucursal configurada en la pestaña General. La cuenta se crea al instante y ya puedes sincronizar.":"¿No tienes cuenta? Toca «Crear cuenta» arriba.")+'</p>';
   } else {
     h+='<p class="muted">Sesión: <b>'+esc(syncName()||syncUser.email||"")+'</b>'+(syncUser.email?' · '+esc(syncUser.email):'')+'</p>'
       +'<div class="row"><button class="btn secondary" id="btn-sync-now">Sincronizar ahora</button><button class="btn ghost" id="btn-sync-signout">Cerrar sesión</button></div>';
@@ -2515,14 +2523,43 @@ function syncSectionHtml(){
   return h;
 }
 function bindSyncSection(){
-  const si=document.getElementById("btn-sync-signin");
-  if(si) si.addEventListener("click",syncSignIn);
-  const su=document.getElementById("btn-sync-signup");
-  if(su) su.addEventListener("click",syncSignUp);
+  const sbm=document.getElementById("btn-sync-submit");
+  if(sbm) sbm.addEventListener("click",()=>{ if(syncMode==="signup") syncSignUp(); else syncSignIn(); });
+  document.querySelectorAll("[data-syncmode]").forEach(b=>b.addEventListener("click",()=>{
+    if(syncMode===b.dataset.syncmode) return;
+    const em=(document.getElementById("sync-email")||{}).value||"";
+    const pw=(document.getElementById("sync-pass")||{}).value||"";
+    const nm=(document.getElementById("sync-name")||{}).value||"";
+    syncMode=b.dataset.syncmode;
+    renderConfig();
+    const ei=document.getElementById("sync-email"); if(ei) ei.value=em;
+    const pi=document.getElementById("sync-pass"); if(pi) pi.value=pw;
+    const ni=document.getElementById("sync-name"); if(ni&&nm) ni.value=nm;
+  }));
+  const eye=document.getElementById("btn-sync-eye");
+  if(eye) eye.addEventListener("click",()=>{
+    const pi=document.getElementById("sync-pass");
+    if(!pi) return;
+    const show=pi.type==="password";
+    pi.type=show?"text":"password";
+    eye.textContent=show?"Ocultar":"Ver";
+  });
   const sn=document.getElementById("btn-sync-now");
   if(sn) sn.addEventListener("click",()=>{ syncReconcile(); toast("Sincronizando…"); });
   const so=document.getElementById("btn-sync-signout");
   if(so) so.addEventListener("click",syncSignOut);
+  const vc=document.getElementById("view-config");
+  if(vc&&!vc.dataset.syncEnterBound){
+    vc.dataset.syncEnterBound="1";
+    vc.addEventListener("keydown",e=>{
+      if(e.key!=="Enter") return;
+      const id=e.target&&e.target.id;
+      if(id==="sync-email"||id==="sync-pass"||id==="sync-name"){
+        e.preventDefault();
+        if(syncMode==="signup") syncSignUp(); else syncSignIn();
+      }
+    });
+  }
 }
 async function syncEnsureProfileRow(){
   if(!syncUser) return;
@@ -2564,6 +2601,72 @@ async function syncDeleteRecord(id){
     const {error}=await sb().from("inventories").delete().eq("id",id);
     if(error) throw error;
   }catch(e){ console.warn("sync delete",e); }
+}
+/* Configuración compartida por sucursal (Inventario + Explosión): vive en
+   la tabla branch_configs (una fila por sucursal). Local-first con
+   "último en cambiar gana": S.cfgTs marca cuándo cambió la configuración
+   local; al sincronizar se baja la de la nube si es más nueva que el
+   último cambio local, y se sube la local si es más nueva que la de la
+   nube. stableStr compara sin importar el orden de las llaves (JSONB no
+   lo conserva). */
+function stableStr(v){
+  if(v===null||typeof v!=="object") return JSON.stringify(v);
+  if(Array.isArray(v)) return "["+v.map(stableStr).join(",")+"]";
+  return "{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+stableStr(v[k])).join(",")+"}";
+}
+function touchCfg(){
+  S.cfgTs=Date.now();
+  save();
+  scheduleCfgPush();
+}
+function scheduleCfgPush(){
+  if(cfgPushTimer) clearTimeout(cfgPushTimer);
+  cfgPushTimer=setTimeout(()=>{ if(syncUser) syncPushConfig(); },1500);
+}
+async function syncPushConfig(){
+  if(!syncUser) return false;
+  const branch=syncBranch();
+  if(!branch) return false;
+  try{
+    const now=new Date().toISOString();
+    const {error}=await sb().from("branch_configs").upsert({
+      branch:branch,
+      config:S.cfg,
+      updated_by:syncUser.id,
+      updated_by_name:syncName()||null,
+      updated_at:now
+    },{onConflict:"branch"});
+    if(error) throw error;
+    S.cfgTs=Date.now(); save();
+    syncStatus="online"; renderSyncStatus();
+    return true;
+  }catch(e){
+    syncStatus="offline"; renderSyncStatus();
+    console.warn("sync cfg push",e);
+    return false;
+  }
+}
+function applyRemoteConfig(row){
+  S.cfg=row.config;
+  S.cfgTs=Date.parse(row.updated_at)||Date.now();
+  compatCfg();
+  save();
+  if(ui.view==="config") renderConfig();
+  toast("Configuración actualizada desde tu sucursal");
+}
+async function syncPullConfig(){
+  if(!syncUser) return;
+  const branch=syncBranch();
+  if(!branch) return;
+  try{
+    const {data:row,error}=await sb().from("branch_configs").select("*").eq("branch",branch).maybeSingle();
+    if(error) throw error;
+    if(!row){ await syncPushConfig(); return; }
+    if(stableStr(row.config)===stableStr(S.cfg)) return;
+    const remoteTs=Date.parse(row.updated_at)||0;
+    if(remoteTs>num(S.cfgTs)) applyRemoteConfig(row);
+    else await syncPushConfig();
+  }catch(e){ console.warn("sync cfg pull",e); }
 }
 /* Fusiona filas de la nube con el historial local. Devuelve
    {changed, toPush}: changed=true si el historial local cambió (hay que
@@ -2617,6 +2720,7 @@ async function syncReconcile(){
     if(error) throw error;
     const res=mergeRemoteRows(data||[],{backfill:true});
     for(const rec of res.toPush){ await syncPushRecord(rec); }
+    await syncPullConfig();
     syncStatus="online";
     if(res.changed&&ui.view==="history") renderHistory();
   }catch(e){
@@ -2653,6 +2757,13 @@ function syncSubscribe(){
         if(res.changed&&ui.view==="history") renderHistory();
       }
     })
+    .on("postgres_changes",{event:"*",schema:"public",table:"branch_configs"},payload=>{
+      const row=payload.new;
+      if(row&&row.branch===syncBranch()){
+        const remoteTs=Date.parse(row.updated_at)||0;
+        if(remoteTs>num(S.cfgTs)&&stableStr(row.config)!==stableStr(S.cfg)) applyRemoteConfig(row);
+      }
+    })
     .subscribe();
 }
 async function syncSignUp(){
@@ -2662,7 +2773,9 @@ async function syncSignUp(){
   if(!email||!pass){ toast("Escribe correo y contraseña"); return; }
   if(pass.length<6){ toast("La contraseña debe tener al menos 6 caracteres"); return; }
   if(!name){ toast("Escribe tu nombre"); return; }
-  if(!syncBranch()){ toast("Primero configura tu sucursal arriba"); return; }
+  if(!syncBranch()){ toast("Primero configura tu sucursal en la pestaña General"); return; }
+  const btn=document.getElementById("btn-sync-submit");
+  if(btn){ btn.disabled=true; btn.textContent="Un momento…"; }
   try{
     const {data,error}=await sb().auth.signUp({email:email,password:pass});
     if(error) throw error;
@@ -2678,12 +2791,14 @@ async function syncSignUp(){
       toast("Revisa tu correo para confirmar la cuenta y luego inicia sesión");
     }
     renderConfig();
-  }catch(e){ toast("No se pudo crear la cuenta: "+(e.message||e)); }
+  }catch(e){ toast("No se pudo crear la cuenta: "+(e.message||e)); if(btn){ btn.disabled=false; btn.textContent="Crear cuenta"; } }
 }
 async function syncSignIn(){
   const email=(document.getElementById("sync-email")||{}).value||"";
   const pass=(document.getElementById("sync-pass")||{}).value||"";
   if(!email||!pass){ toast("Escribe correo y contraseña"); return; }
+  const btn=document.getElementById("btn-sync-submit");
+  if(btn){ btn.disabled=true; btn.textContent="Un momento…"; }
   try{
     const {data,error}=await sb().auth.signInWithPassword({email:email,password:pass});
     if(error) throw error;
@@ -2698,7 +2813,7 @@ async function syncSignIn(){
     syncSubscribe();
     toast("Sesión iniciada — sincronizando");
     renderConfig();
-  }catch(e){ toast("No se pudo iniciar sesión: "+(e.message||e)); }
+  }catch(e){ toast("No se pudo iniciar sesión: "+(e.message||e)); if(btn){ btn.disabled=false; btn.textContent="Iniciar sesión"; } }
 }
 async function syncSignOut(){
   try{ await sb().auth.signOut(); }catch(e){}
@@ -2742,4 +2857,4 @@ document.getElementById("btn-welcome-later").addEventListener("click",skipWelcom
 document.getElementById("welcome").addEventListener("click",e=>{ if(e.target.id==="welcome") skipWelcome(); });
 maybeShowWelcome();
 initSync();
-window.QH={get S(){return S;},scrollPos,PRODUCTS,SECTIONS,FLAVORS,RECIPES,DEFAULT_RECIPES,EXPLOSION_PRODUCTS,partTotal,invTotal,difOf,fmt,defaultCfg,sheetText,show,renderCount,renderSheet,renderHistory,renderConfig,flavorTotal,flavorPartTotal,flavorCellValue,tortillaPerBox,boxesPartTotal,partHasFlavors,bagTypesOf,boxesFlavorPart,partialFlavorPart,partialsOfTypePart,vaciasPart,vaciasTotal,printSheetHtml,renderPrintSheet,exportCfgText,importCfg,shareCfg,cleanCfg,cleanRecipes,recipesOf,explosionTotals,explosionOf,explosionBreakdown,sectionStops,nearestStop,updateThumb,maxScroll,b64encode,b64decode,compatCfg,compatDraftCanelo,maybeShowWelcome,saveWelcome,skipWelcome,prefsMissing,normText,applyCfgSearch,hasCapPrintSheet,printSheetNative,FONT_SIZES,applyFontSize,updateCountHeadTop,editHist,draftHasData,histExportPayload,cleanHistRecord,importHistData,exportHist,exportHistOne,importHistFile,histFileName,migrateCaneloRecord,sbReady,syncStatusText,syncSectionHtml,mergeRemoteRows,syncReconcile,syncPushRecord,syncDeleteRecord,syncSignIn,syncSignUp,syncSignOut,initSync,saveToHistory};
+window.QH={get S(){return S;},scrollPos,PRODUCTS,SECTIONS,FLAVORS,RECIPES,DEFAULT_RECIPES,EXPLOSION_PRODUCTS,partTotal,invTotal,difOf,fmt,defaultCfg,sheetText,show,renderCount,renderSheet,renderHistory,renderConfig,flavorTotal,flavorPartTotal,flavorCellValue,tortillaPerBox,boxesPartTotal,partHasFlavors,bagTypesOf,boxesFlavorPart,partialFlavorPart,partialsOfTypePart,vaciasPart,vaciasTotal,printSheetHtml,renderPrintSheet,exportCfgText,importCfg,shareCfg,cleanCfg,cleanRecipes,recipesOf,explosionTotals,explosionOf,explosionBreakdown,sectionStops,nearestStop,updateThumb,maxScroll,b64encode,b64decode,compatCfg,compatDraftCanelo,maybeShowWelcome,saveWelcome,skipWelcome,prefsMissing,normText,applyCfgSearch,hasCapPrintSheet,printSheetNative,FONT_SIZES,applyFontSize,updateCountHeadTop,editHist,draftHasData,histExportPayload,cleanHistRecord,importHistData,exportHist,exportHistOne,importHistFile,histFileName,migrateCaneloRecord,sbReady,syncStatusText,syncSectionHtml,mergeRemoteRows,syncReconcile,syncPushRecord,syncDeleteRecord,syncSignIn,syncSignUp,syncSignOut,initSync,saveToHistory,stableStr,touchCfg,syncPushConfig,syncPullConfig,applyRemoteConfig};

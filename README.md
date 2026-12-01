@@ -2,12 +2,12 @@
 
 App web para digitalizar la **hojita del inventario del día** de **Fanáticos de la Pizza**, que se llena a la hora de cerrar.
 
-Corre en el navegador del celular (o en GitHub Pages). Los datos se guardan solo en ese navegador (localStorage), no se sincronizan con otros dispositivos.
+Corre en el navegador del celular (o en GitHub Pages). Los datos se guardan en ese navegador (localStorage); con una cuenta por empleado, los inventarios y la configuración de la sucursal también se sincronizan en tiempo real con Supabase.
 
 ## Cómo se usa
 
 ### 1. Configuración (primera vez)
-En **Configuración** el bloque de **"📤 Compartir configuración"**, la **sucursal y el turno** y el **tamaño de letra** quedan siempre visibles arriba, fuera de las sub-pestañas. Debajo hay dos sub-pestañas: **Inventario** y **Explosión**.
+En **Configuración** hay cinco pestañas: **General** (sucursal y turno, tamaño de letra), **Inventario** (configuración de productos con buscador y restablecer), **Explosión** (las recetas), **Compartir** (compartir/importar configuración) y **Sincronización** (cuenta y sincronizado). La configuración de Inventario y Explosión también se sincroniza por sucursal con Supabase (una fila por sucursal en `branch_configs`): al iniciar sesión se baja la de la nube si es más nueva que el último cambio local, y los cambios locales se suben solos; sin sesión todo sigue local.
 
 - **Inventario:** todos los insumos separados en **Contables** y **No contables**. Puedes mover un insumo de un grupo al otro. Arriba hay un **buscador** (\"🔍 Buscar insumo...\"): al escribir filtra la lista por el nombre del insumo (no distingue mayúsculas ni acentos; \"peperonni\" encuentra a Pepperoni), para editarlo sin deslizar por los 52 productos.
 - **Explosión:** las **recetas** (por pizza, en kg) que usa la explosión: Queso Familiar (pasta 0.115, queso 0.2), Peperonni Familiar (pasta 0.115, pepperoni 0.057, queso 0.2), Queso Chica (pasta 0.045, queso 0.07) y Peperonni Chica (pasta 0.045, pepperoni 0.0228, queso 0.07). Solo cuentan queso, pasta y pepperoni; las demás especialidades no tienen receta por el momento. Las recetas se pueden cambiar aquí y viajan en el texto de compartir configuración.

@@ -70,6 +70,11 @@
      puede pasar a dos líneas y los botones quedan de la misma altura. */
   .parttabs button{flex:1;min-width:0;border:1px solid #b91c1c;background:#fff;color:#b91c1c;border-radius:10px;padding:10px 6px;font-size:calc(14px * var(--fs));line-height:1.2;font-weight:700;cursor:pointer}
   .parttabs button.on{background:#b91c1c;color:#fff}
+  /* Pestañas de Configuración (5): fila desplazable para que quepan
+     todas las etiquetas en el teléfono sin partirse en dos líneas. */
+  .cfgtabs{overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .cfgtabs::-webkit-scrollbar{display:none}
+  .cfgtabs button{flex:0 0 auto;white-space:nowrap}
   /* Encabezado de conteo fijo al bajar (solo en Contar): el título, las
      tres pestañas de parte y la línea de info quedan pegados arriba,
      debajo de #topbar, mientras se baja por la lista de productos. La
