@@ -10,19 +10,19 @@
   html.fs-grande{--fs:1.2}
   html.fs-muygrande{--fs:1.4}
   body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#FBF3E4;color:#3A2A1A;font-size:calc(15px * var(--fs));line-height:1.4}
-  /* El encabezado queda fijo arriba al bajar (solo el título; la
-     navegación vive abajo). En impresión no se ve (ver @media print). */
+  /* El encabezado (título + pestañas) queda fijo arriba al bajar: un solo
+     contenedor sticky con los dos, para que las pestañas no se escondan
+     detrás del título al deslizar. En impresión no se ve (ver @media print). */
   #topbar{position:sticky;top:0;z-index:20}
   header{background:linear-gradient(135deg,#8E1616,#C62828);color:#fff;padding:12px 16px 10px}
   header h1{margin:0;font-size:calc(19px * var(--fs));line-height:1.2}
   header p{margin:2px 0 0;font-size:calc(12px * var(--fs));opacity:.9}
-  /* Barra de navegación inferior (estilo C): 4 botones con icono y
-     etiqueta, siempre alcanzables con el pulgar. */
-  #nav{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;background:#fff;border-top:1px solid #F0E2C8;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
-  #nav button{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:2px;border:none;background:transparent;color:#9A7B4F;padding:5px 2px;font-size:calc(10.5px * var(--fs));font-weight:600;cursor:pointer}
-  #nav button svg{flex:0 0 auto}
-  #nav button.on{color:#8E1616;font-weight:800}
-  main{max-width:860px;margin:0 auto;padding:14px 12px 130px}
+  /* Pestañas superiores como píldoras (estilo C): la activa en rojo
+     oscuro, las demás en crema. */
+  nav{display:flex;gap:6px;padding:8px 10px;background:#fff;border-bottom:1px solid #F0E2C8}
+  nav button{flex:1;min-width:0;border:none;background:#F0E2C8;color:#9A7B4F;border-radius:20px;padding:9px 4px;font-size:calc(13.5px * var(--fs));font-weight:700;cursor:pointer}
+  nav button.on{background:#8E1616;color:#fff}
+  main{max-width:860px;margin:0 auto;padding:14px 12px 120px}
   h2{font-size:calc(17px * var(--fs));margin:6px 0 10px}
   h3.sec{background:#F6E7CE;border:1px solid #EAD9B8;color:#8E1616;border-radius:10px;padding:7px 12px;margin:18px 0 0;font-size:calc(14px * var(--fs));letter-spacing:.4px;text-transform:uppercase}
   .card{background:#fff;border:1px solid #F0E2C8;border-radius:14px;padding:12px;margin:10px 0;box-shadow:0 1px 3px rgba(142,22,22,.10)}
@@ -84,7 +84,7 @@
      pegados arriba, debajo de #topbar, mientras se baja por la lista de
      productos. La altura exacta de #topbar se mide desde JS (variable
      --count-head-top). Solo existe dentro de la vista de conteo. */
-  #count-head{position:sticky;top:var(--count-head-top,86px);z-index:15;background:#FBF3E4;margin:0 -12px;padding:6px 12px 10px;border-bottom:1px solid #F0E2C8}
+  #count-head{position:sticky;top:var(--count-head-top,122px);z-index:15;background:#FBF3E4;margin:0 -12px;padding:6px 12px 10px;border-bottom:1px solid #F0E2C8}
   #count-head h2{margin:0 0 8px}
   #count-head .parttabs{margin:0 0 6px}
   #count-head p.muted{margin:0}
@@ -100,12 +100,12 @@
   .expl-brk:first-child{border-top:0;margin-top:0;padding-top:0}
   /* Navegación rápida, solo en Contar: slider lateral con paradas por
      sección + dos botones flotantes (arriba/abajo) en la esquina
-     inferior derecha, por encima de la barra inferior. */
+     inferior derecha. */
   #quicknav{position:fixed;inset:0;z-index:30;pointer-events:none}
   #quicknav[hidden]{display:none}
   #scrollslider{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:14px;height:36vh;background:rgba(58,42,26,.10);border-radius:7px;pointer-events:auto;touch-action:none}
   #scrollslider .thumb{position:absolute;left:1px;right:1px;top:0;height:48px;background:#8E1616;border-radius:6px;cursor:grab;touch-action:none}
-  #scrollbtns{position:absolute;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:8px;pointer-events:auto}
+  #scrollbtns{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;gap:8px;pointer-events:auto}
   #scrollbtns button{width:44px;height:44px;border-radius:50%;border:1px solid #EAD9B8;background:#fff;color:#8E1616;font-size:calc(20px * var(--fs));font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.18);cursor:pointer}
   .sheet{background:#fff;border:1px solid #EAD9B8;border-radius:14px;padding:12px 10px}
   .sheet-head{border:2px solid #44403c;padding:8px 10px;margin-bottom:10px}
@@ -132,7 +132,7 @@
   .cfg-prod .row{justify-content:space-between}
   .check{display:flex;gap:8px;align-items:center;margin:8px 0;font-size:calc(14px * var(--fs))}
   .check input{width:20px;height:20px;accent-color:#8E1616}
-  #toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#3A2A1A;color:#fff;padding:10px 16px;border-radius:20px;font-size:calc(14px * var(--fs));opacity:0;pointer-events:none;transition:opacity .25s;z-index:50;max-width:92vw;text-align:center}
+  #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#3A2A1A;color:#fff;padding:10px 16px;border-radius:20px;font-size:calc(14px * var(--fs));opacity:0;pointer-events:none;transition:opacity .25s;z-index:50;max-width:92vw;text-align:center}
   #toast.show{opacity:1}
   /* Bienvenida la primera vez: pide la sucursal y el turno una sola vez
      al abrir la app. El fondo oscurece lo demás, pero no bloquea: con
