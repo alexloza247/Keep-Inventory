@@ -47,7 +47,9 @@ jobs:
           if [ -d "dist" ]; then cp -r dist/* www/ 2>/dev/null || true; fi
           if [ -d "build" ]; then cp -r build/* www/ 2>/dev/null || true; fi
           if [ -f "index.html" ]; then cp index.html www/ 2>/dev/null || true; fi
-          if [ ! -f "www/index.html" ]; then echo "Quesi-Helper App" > www/index.html; fi
+          if [ -f "styles.css" ]; then cp styles.css www/ 2>/dev/null || true; fi
+          if [ -f "app.js" ]; then cp app.js www/ 2>/dev/null || true; fi
+          if [ ! -f "www/index.html" ]; then echo "KeepInventory App" > www/index.html; fi
 
       - name: Prepare app icon (logo Fanáticos de la Pizza)
         run: |
@@ -96,15 +98,15 @@ jobs:
             --ks-key-alias "${{ secrets.ALIAS }}" \
             --ks-pass "pass:${{ secrets.KEY_STORE_PASSWORD }}" \
             --key-pass "pass:${{ secrets.KEY_PASSWORD }}" \
-            --out QuesiHelper-signed.apk \
+            --out KeepInventory-signed.apk \
             app-aligned.apk
           rm -f release.jks app-aligned.apk
-          keytool -printcert -jarfile QuesiHelper-signed.apk | grep "SHA256:"
+          keytool -printcert -jarfile KeepInventory-signed.apk | grep "SHA256:"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         timeout-minutes: 5
         with:
-          name: QuesiHelper-APK
-          path: QuesiHelper-signed.apk
+          name: KeepInventory-APK
+          path: KeepInventory-signed.apk
           retention-days: 7
