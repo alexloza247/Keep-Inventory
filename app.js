@@ -1798,11 +1798,11 @@ function renderSheet(){
   const editing=!!(S.draft&&S.draft._editId);
   const hdr=rec.header||{};
   let h='<h2>Resumen'+(readonly?' · guardado':(editing?' · editando':""))+'</h2>'
-    +'<button class="btn secondary" id="btn-excel">📊 Exportar en Excel</button>'
     +'<button class="btn secondary" id="btn-pdf">📄 Compartir PDF</button>'
     +'<button class="btn secondary" id="btn-print">🖨️ Imprimir</button>'
     +'<div class="card"><p class="muted" style="margin:0"><b>'+esc(hdr.sucursal||"Sin sucursal")+'</b></p><p class="muted" style="margin:4px 0 0">'+esc(fechaLarga(hdr.fecha||""))+(hdr.hora?(' · '+esc(hora12(hdr.hora))):"")+(hdr.turno?(' · '+esc(hdr.turno)):"")+'</p>'+(hdr.hechoPor?('<p class="muted" style="margin:4px 0 0">Realizado por '+esc(hdr.hechoPor)+'</p>'):"")+'</div>'
     +(!readonly?'<button class="btn primary" id="btn-save-history">💾 '+(editing?'Guardar cambios':'Guardar en historial')+'</button>':"")
+    +(editing?'<button class="btn ghost" id="btn-cancel-edit">Cancelar edición</button>':"")
     +'<div style="margin:10px 0 4px"><input type="search" id="resumen-search" placeholder="🔍 Buscar producto..." value="'+esc(ui.resumenSearch||"")+'" autocomplete="off" style="width:100%;padding:10px 12px;font-size:calc(15px * var(--fs));border:1px solid #EAD9B8;border-radius:10px;background:#fff;color:#3A2A1A"></div>'
     +'<p class="note" id="resumen-no-results" hidden>Sin resultados para esa búsqueda.</p>'
     +'<div class="secchips" style="margin:8px 0">'+SECTIONS.map(s=>'<button class="secchip" data-resumen-jump="'+esc(s)+'">'+esc(s)+'</button>').join("")+'</div>'
@@ -1824,7 +1824,12 @@ function renderSheet(){
   }));
   const sh=document.getElementById("btn-save-history");
   if(sh) sh.addEventListener("click",saveToHistory);
-  document.getElementById("btn-excel").addEventListener("click",()=>exportExcel(currentRec()));
+  const ce=document.getElementById("btn-cancel-edit");
+  if(ce) ce.addEventListener("click",()=>{
+    if(confirm("¿Cancelar la edición? Se perderán los cambios.")){
+      S.draft=null; save(); show("history"); toast("Edición cancelada");
+    }
+  });
   document.getElementById("btn-pdf").addEventListener("click",()=>exportPdf(currentRec()));
   document.getElementById("btn-print").addEventListener("click",()=>{
     renderPrintSheet(currentRec());
