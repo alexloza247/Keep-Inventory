@@ -98,7 +98,9 @@
   /* Pasos del conteo como píldoras (estilo C): la activa en rojo oscuro,
      las demás en crema. También lo usan las pestañas de Configuración. */
   .parttabs{display:flex;gap:6px;margin:10px 0}
-  .parttabs button{flex:1;min-width:0;border:none;background:#F0E2C8;color:#9A7B4F;border-radius:20px;padding:9px 6px;font-size:calc(13px * var(--fs));line-height:1.2;font-weight:700;cursor:pointer}
+  .parttabs button{flex:1;min-width:0;border:none;background:#F0E2C8;color:#9A7B4F;border-radius:20px;padding:9px 6px;font-size:calc(13px * var(--fs));line-height:1.2;font-weight:700;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+  .parttabs .ptn{font-size:calc(15px * var(--fs));line-height:1}
+  .parttabs .ptt{font-size:calc(12px * var(--fs));line-height:1.15}
   .parttabs button.on{background:#8E1616;color:#fff}
   /* Pestañas de Configuración (5): fila desplazable para que quepan
      todas las etiquetas en el teléfono sin partirse en dos líneas. */
@@ -163,9 +165,23 @@
   .check input{width:20px;height:20px;accent-color:#8E1616}
   #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#3A2A1A;color:#fff;padding:10px 16px;border-radius:20px;font-size:calc(14px * var(--fs));opacity:0;pointer-events:none;transition:opacity .25s;z-index:50;max-width:92vw;text-align:center}
   #toast.show{opacity:1}
-  #step-overlay{position:fixed;left:0;right:0;top:180px;bottom:0;z-index:45;background:rgba(251,243,228,.94);display:flex;align-items:center;justify-content:center;padding:24px}
+  #step-overlay{position:fixed;left:0;right:0;top:180px;bottom:0;z-index:45;background:rgba(251,243,228,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;overflow:hidden}
   #step-overlay[hidden]{display:none}
-  .step-overlay-msg{font-size:calc(30px * var(--fs));font-weight:800;color:#8E1616;text-align:center;line-height:1.25;text-transform:capitalize;max-width:90vw}
+  .step-overlay-msg{font-size:calc(30px * var(--fs));font-weight:800;color:#8E1616;text-align:center;line-height:1.25;max-width:90vw}
+  .step-monkey{line-height:0;will-change:transform}
+  .step-monkey.walk-right{animation:stickWalkRight .95s ease-in-out}
+  .step-monkey.walk-left{animation:stickWalkLeft .95s ease-in-out}
+  .step-monkey .stick{transform-origin:30px 42px;animation:stickBob .28s ease-in-out infinite alternate}
+  .step-monkey .leg-l{transform-origin:30px 42px;animation:legSwing .28s ease-in-out infinite alternate}
+  .step-monkey .leg-r{transform-origin:30px 42px;animation:legSwing .28s ease-in-out infinite alternate-reverse}
+  .step-monkey .arm-l{transform-origin:30px 24px;animation:armSwing .28s ease-in-out infinite alternate-reverse}
+  .step-monkey .arm-r{transform-origin:30px 24px;animation:armSwing .28s ease-in-out infinite alternate}
+  @keyframes stickWalkRight{0%{transform:translateX(-38vw) scaleX(1)}100%{transform:translateX(38vw) scaleX(1)}}
+  @keyframes stickWalkLeft{0%{transform:translateX(38vw) scaleX(-1)}100%{transform:translateX(-38vw) scaleX(-1)}}
+  @keyframes stickBob{from{transform:translateY(0)}to{transform:translateY(-3px)}}
+  @keyframes legSwing{from{transform:rotate(-22deg)}to{transform:rotate(22deg)}}
+  @keyframes armSwing{from{transform:rotate(-18deg)}to{transform:rotate(18deg)}}
+
   /* Bienvenida la primera vez: pide la sucursal y el turno una sola vez
      al abrir la app. El fondo oscurece lo demás, pero no bloquea: con
      "Más tarde" se cierra y ya no vuelve a salir. */

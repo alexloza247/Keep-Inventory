@@ -1337,11 +1337,8 @@ function countInputsHtml(pid,part){
 /* Pestañas de los 4 pasos del conteo (1 Cuarto frío, 2 Cocina,
    3 Explosión, 4 Kardex). `on` marca la activa. */
 function partTabsHtml(on){
-  return '<button data-part="1" class="'+(on===1?"on":"")+'">1 · Cuarto frío</button>'
-    +'<button data-part="2" class="'+(on===2?"on":"")+'">2 · Cocina</button>'
-    +'<button data-part="3" class="'+(on===3?"on":"")+'">3 · Explosión</button>'
-    +'<button data-part="4" class="'+(on===4?"on":"")+'">4 · Kardex</button>'
-    +'<button data-part="5" class="'+(on===5?"on":"")+'">5 · Final</button>';
+  const btn=(n,label)=>'<button data-part="'+n+'" class="'+(on===n?"on":"")+'"><span class="ptn">'+n+'</span><span class="ptt">'+label+'</span></button>';
+  return btn(1,"Cuarto frío")+btn(2,"Cocina")+btn(3,"Explosión")+btn(4,"Kardex")+btn(5,"Final");
 }
 /* Reinicia la animación de transición del contenido de Contar. Se llama
    solo al cambiar de paso (pestañas, botones Siguiente/Volver,
@@ -1354,15 +1351,22 @@ function stepAnim(){
 }
 /* Mensaje que acompaña la transición a cada paso del conteo. */
 function stepMsg(part){
-  return {1:"trasladando al cuarto frío",2:"trasladando a la cocina",3:"calculando explosión",4:"trasladando al kardex",5:"revisando final"}[part]||"";
+  return {1:"Trasladando al cuarto frío",2:"Trasladando a la cocina",3:"Calculando explosión",4:"Trasladando al kardex",5:"Revisando final"}[part]||"";
 }
-function showStepOverlay(msg){
+let _lastStepPart=null;
+function showStepOverlay(msg,dir){
   const ov=document.getElementById("step-overlay");
   const m=document.getElementById("step-overlay-msg");
+  const mk=document.getElementById("step-monkey");
   if(!ov||!m) return;
   m.textContent=msg||"";
-  const head=document.getElementById("count-head");
-  if(head){ try{ const r=head.getBoundingClientRect(); ov.style.top=Math.max(0,Math.round(r.bottom))+"px"; }catch(e){} }
+  if(mk){
+    mk.classList.remove("walk-right","walk-left");
+    void mk.offsetWidth;
+    mk.classList.add(dir==="left"?"walk-left":"walk-right");
+  }
+  const tabs=document.querySelector("#count-head .parttabs")||document.getElementById("count-head");
+  if(tabs){ try{ const r=tabs.getBoundingClientRect(); ov.style.top=Math.max(0,Math.round(r.bottom))+"px"; }catch(e){} }
   ov.hidden=false;
   clearTimeout(showStepOverlay._t);
   showStepOverlay._t=setTimeout(()=>{ ov.hidden=true; },950);
@@ -1370,8 +1374,9 @@ function showStepOverlay(msg){
 function stepTransition(part){
   const msg=stepMsg(part);
   if(!msg) return;
-  showStepOverlay(msg);
-  toast(msg);
+  const dir=(_lastStepPart!=null&&part<_lastStepPart)?"left":"right";
+  _lastStepPart=part;
+  showStepOverlay(msg,dir);
 }
 function renderCount(){
   const el=document.getElementById("view-count");
@@ -1794,7 +1799,7 @@ function renderSheet(){
   const hdr=rec.header||{};
   let h='<h2>Resumen'+(readonly?' · guardado':(editing?' · editando':""))+'</h2>'
     +'<button class="btn secondary" id="btn-excel">📊 Exportar en Excel</button>'
-    +'<button class="btn secondary" id="btn-pdf">📄 Exportar PDF</button>'
+    +'<button class="btn secondary" id="btn-pdf">📄 Compartir PDF</button>'
     +'<button class="btn secondary" id="btn-print">🖨️ Imprimir</button>'
     +'<div class="card"><p class="muted" style="margin:0"><b>'+esc(hdr.sucursal||"Sin sucursal")+'</b></p><p class="muted" style="margin:4px 0 0">'+esc(fechaLarga(hdr.fecha||""))+(hdr.hora?(' · '+esc(hora12(hdr.hora))):"")+(hdr.turno?(' · '+esc(hdr.turno)):"")+'</p>'+(hdr.hechoPor?('<p class="muted" style="margin:4px 0 0">Realizado por '+esc(hdr.hechoPor)+'</p>'):"")+'</div>'
     +'<div style="margin:10px 0 4px"><input type="search" id="resumen-search" placeholder="🔍 Buscar producto..." value="'+esc(ui.resumenSearch||"")+'" autocomplete="off" style="width:100%;padding:10px 12px;font-size:calc(15px * var(--fs));border:1px solid #EAD9B8;border-radius:10px;background:#fff;color:#3A2A1A"></div>'
@@ -1975,7 +1980,12 @@ async function exportPdf(rec){
     const opt={margin:8,filename:"keep-inventory-"+fecha+".pdf",image:{type:"jpeg",quality:0.92},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:"mm",format:"letter",orientation:"portrait"}};
     const blob=await html2pdf().set(opt).from(wrap).outputPdf("blob");
     wrap.remove();
-    saveFileBlob(blob,"keep-inventory-"+fecha+".pdf");
+    const fname="keep-inventory-"+fecha+".pdf";
+    const file=new File([blob],fname,{type:"application/pdf"});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){
+      try{ await navigator.share({files:[file],title:"Keep Inventory",text:"Inventario del día"}); toast("PDF compartido"); return; }catch(e){ if(e&&e.name==="AbortError") return; }
+    }
+    saveFileBlob(blob,fname);
   }catch(e){
     console.warn("exportPdf",e);
     toast("No se pudo generar el PDF, abriendo impresión");
