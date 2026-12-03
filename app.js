@@ -1142,7 +1142,7 @@ function show(view){
   if(view==="count") renderCount();
   if(view==="sheet") renderSheet();
   if(view==="history") renderHistory();
-  if(view==="config") renderConfig();
+  if(view==="config"){ setCfgBaseline(); renderConfig(); }
   /* La navegación rápida (slider + botones flotantes) solo se ve
      mientras se está contando (hay borrador); en el encabezado de
      Nuevo inventario y en Hoja, Historial y Configuración se esconde. */
@@ -1152,7 +1152,7 @@ function show(view){
 }
 document.getElementById("nav").addEventListener("click",e=>{
   const b=e.target.closest("button[data-view]");
-  if(b) show(b.dataset.view);
+  if(b) confirmCfgExit(()=>show(b.dataset.view));
 });
 
 /* ============ Navegación rápida en Contar ============
@@ -1385,11 +1385,10 @@ function renderCount(){
   if(!S.draft){
     devOpen.clear();
     el.innerHTML='<h2>Nuevo inventario del día</h2>'
-      +'<div class="card"><p class="muted">Llena el encabezado y empieza el conteo. Primero el <b>cuarto frío</b>, después la <b>cocina</b> (el refri es de la cocina) y al final <b>confirmas el kardex</b> (lo que marca el sistema). En cada parte aparecen todos los productos, por si las moscas.</p>'
+      +'<div class="card">'
       +'<label class="f">Sucursal</label><input type="text" id="h-sucursal" placeholder="Viene de tu cuenta" value="'+esc(S.prefs.sucursal)+'" readonly>'
       +'<label class="f">Turno</label><input type="text" id="h-turno" placeholder="Ej. Matutino" value="'+esc(S.prefs.turno)+'">'
       +'<label class="f">Hecho por</label><input type="text" id="h-hechopor" placeholder="Ej. Juan" value="'+esc(S.prefs.hechoPor||"")+'">'
-      +'<p class="note">La sucursal viene de tu cuenta y no se puede cambiar aquí. El turno viene por defecto; si hoy te toca otro, cámbialo aquí: solo vale para este inventario.</p>'
       +'<div class="grid2"><div><label class="f">Fecha</label><input type="date" id="h-fecha" value="'+esc(isoDate(new Date()))+'"></div>'
       +'<div><label class="f">Hora</label><input type="time" id="h-hora" value="'+esc(hhmm(new Date()))+'"></div></div>'
       +'<button class="btn primary" id="btn-start">Empezar conteo → Cuarto frío</button>'
@@ -1431,6 +1430,7 @@ function renderCount(){
     +'<div class="parttabs">'+partTabsHtml(part)+'</div>'
     +'<p class="muted">'+esc(S.draft.header.sucursal||"Sin sucursal")+' · '+esc(fechaLarga(S.draft.header.fecha))+(S.draft.header.hora?(' · '+esc(hora12(S.draft.header.hora))):"")+(S.draft.header.turno?(' · '+esc(S.draft.header.turno)):"")+(S.draft.header.hechoPor?' · por '+esc(S.draft.header.hechoPor):'')+' · <span id="count-progress"></span></p>'
     +'<div class="secchips">'+SECTIONS.map((s,i)=>'<button class="secchip" data-secjump="'+i+'">'+esc(s)+'</button>').join("")+'</div></div>'
+    +'<div class="card" style="background:#FFF3E0;border:2px solid #E8C88A"><p style="margin:0;font-weight:700;color:#8E1616">Anota aquí todo lo que hay en el '+(part===1?'cuarto frío':'área de la cocina')+', insumo por insumo.</p></div>'
     +(unconfigured?'<p class="hint">⚠️ '+unconfigured+' insumo(s) sin tamaño de envase — configúralos en Configuración para poder contar bolsas.</p>':"")
     +'<div id="count-list">';
   SECTIONS.forEach(sec=>{
@@ -1512,8 +1512,8 @@ function renderExplosion(){
   }).join("")+'</div>':"";
   let h='<div id="count-head"><h2>Explosión</h2>'
     +'<div class="parttabs">'+partTabsHtml(3)+'</div></div>'
-    +'<p class="muted">Insumos que se usaron para las pizzas que quedaron en el inventario, según las recetas. Ya viene calculado: solo léelo y confírmalo.</p>'
-    +'<p class="muted">Pizzas contadas — Familiar: '+fmt(qF)+' de queso · '+fmt(ppF)+' de peperonni; Chica: '+fmt(qC)+' de queso · '+fmt(ppC)+' de peperonni.</p>'
+    +'<div class="card" style="background:#FFF3E0;border:2px solid #E8C88A"><p style="margin:0;font-weight:700;color:#8E1616">Insumos que se usaron para las pizzas que quedaron en el inventario, según las recetas. Ya viene calculado: solo léelo y confírmalo.</p></div>'
+    +'<div class="card"><p class="muted" style="margin:0"><b>Pizzas contadas</b><br>Familiar: '+fmt(qF)+' de queso · '+fmt(ppF)+' de peperonni<br>Chica: '+fmt(qC)+' de queso · '+fmt(ppC)+' de peperonni.</p></div>'
     +brkHtml
     +'<div class="card"><p class="muted"><b>Total</b></p>'
     +'<div class="prod-head" style="margin-top:8px"><span><b>Queso</b> <span class="um">KG</span></span><span class="tot" data-expl-tot="queso">'+fmt(tot.queso)+' <small>kg</small></span></div>'
@@ -1549,7 +1549,7 @@ function renderKardex(){
     +'<div class="parttabs">'+partTabsHtml(4)+'</div>'
     +'<p class="muted">'+esc(rec.header.sucursal||"Sin sucursal")+' · '+esc(fechaLarga(rec.header.fecha))+(rec.header.hora?(' · '+esc(hora12(rec.header.hora))):"")+(rec.header.turno?(' · '+esc(rec.header.turno)):"")+(rec.header.hechoPor?' · por '+esc(rec.header.hechoPor):'')+'</p>'
     +'<div class="secchips">'+SECTIONS.map((s,i)=>'<button class="secchip" data-secjump="'+i+'">'+esc(s)+'</button>').join("")+'</div></div>'
-    +'<p class="muted">Escribe el kardex de cada producto (lo que marca el sistema). El DIF se calcula solo: INV − KARDEX.</p>'
+    +'<div class="card"><p class="muted" style="margin:0">Escribe el kardex de cada producto (lo que marca el sistema).<br>El DIF se calcula solo: <b>INV − KARDEX</b>.</p></div>'
     +'<div id="kardex-list">';
   SECTIONS.forEach(sec=>{
     h+='<h3 class="sec" data-resumen-sec="'+sec+'">'+sec+'</h3>';
@@ -1604,6 +1604,19 @@ function showStepWarning(miss,onContinue){
   document.getElementById("warn-back").addEventListener("click",()=>{ d.remove(); });
 }
 
+
+function showConfirmModal(title,msg,onConfirm){
+  const old=document.getElementById("confirm-modal");
+  if(old) old.remove();
+  const d=document.createElement("div");
+  d.id="confirm-modal";
+  d.className="modal-bg";
+  d.innerHTML='<div class="modal"><h3>'+esc(title)+'</h3><p class="muted">'+esc(msg)+'</p><button class="btn primary" id="confirm-yes">Confirmar</button><button class="btn secondary" id="confirm-no">Cancelar</button></div>';
+  document.body.appendChild(d);
+  document.getElementById("confirm-yes").addEventListener("click",()=>{ d.remove(); onConfirm(); });
+  document.getElementById("confirm-no").addEventListener("click",()=>{ d.remove(); });
+}
+
 /* ============ Pantalla Final (paso 5) ============
    Revisión final: checklist de los pasos terminados (con cuántos
    productos contados en cada parte) y corrección de fecha, hora y
@@ -1619,7 +1632,7 @@ function renderConfirmacion(){
   const chk=(ok)=>ok?'<span class="chk ok">✓</span>':'<span class="chk no">○</span>';
   let h='<div id="count-head"><h2>Final</h2>'
     +'<div class="parttabs">'+partTabsHtml(5)+'</div>'
-    +'<p class="muted">Revisa que todo esté terminado y corrige aquí la fecha, la hora y quién hizo el inventario si algo se llenó mal al empezar.</p></div>'
+    +'<div class="card" style="background:#FFF3E0;border:2px solid #E8C88A"><p style="margin:0;font-weight:700;color:#8E1616">Revisa que todo esté terminado y corrige aquí la fecha, la hora y quién hizo el inventario si algo se llenó mal al empezar.</p></div></div>'
     +'<div class="card"><p class="muted"><b>Pasos terminados</b></p>'
     +'<div class="chk-row">'+chk(c1>0)+'<span><b>Cuarto frío</b> · '+c1+'/'+PRODUCTS.length+' productos con conteo</span></div>'
     +'<div class="chk-row">'+chk(c2>0)+'<span><b>Cocina</b> · '+c2+'/'+PRODUCTS.length+' productos con conteo</span></div>'
@@ -1638,13 +1651,15 @@ function renderConfirmacion(){
   updateCountHeadTop();
   el.querySelectorAll(".parttabs button").forEach(b=>b.addEventListener("click",()=>{const np=parseInt(b.dataset.part,10);if(np!==ui.part){ui.part=np;renderCount();stepAnim();stepTransition(np);}}));
   document.getElementById("btn-save-confirm").addEventListener("click",()=>{
-    S.draft.header.fecha=document.getElementById("c-fecha").value||isoDate(new Date());
-    S.draft.header.hora=document.getElementById("c-hora").value||hhmm(new Date());
-    const hp=document.getElementById("c-hechopor").value.trim();
-    S.draft.header.hechoPor=hp;
-    S.prefs.hechoPor=hp;
-    save();
-    toast("Datos guardados");
+    showConfirmModal("Guardar cambios","¿Guardar los cambios de fecha, hora y quién hizo el inventario?",()=>{
+      S.draft.header.fecha=document.getElementById("c-fecha").value||isoDate(new Date());
+      S.draft.header.hora=document.getElementById("c-hora").value||hhmm(new Date());
+      const hp=document.getElementById("c-hechopor").value.trim();
+      S.draft.header.hechoPor=hp;
+      S.prefs.hechoPor=hp;
+      save();
+      toast("Datos guardados");
+    });
   });
   document.getElementById("btn-view-sheet-confirm").addEventListener("click",()=>{
     const go=()=>{save();show("sheet");};
@@ -1798,8 +1813,8 @@ function renderSheet(){
   const editing=!!(S.draft&&S.draft._editId);
   const hdr=rec.header||{};
   let h='<h2>Resumen'+(readonly?' · guardado':(editing?' · editando':""))+'</h2>'
-    +'<button class="btn secondary" id="btn-pdf">📄 Compartir PDF</button>'
-    +'<button class="btn secondary" id="btn-print">🖨️ Imprimir</button>'
+    +'<button class="btn primary" id="btn-pdf">📄 Compartir PDF</button>'
+    +'<button class="btn primary" id="btn-print">🖨️ Imprimir</button>'
     +'<div class="card"><p class="muted" style="margin:0"><b>'+esc(hdr.sucursal||"Sin sucursal")+'</b></p><p class="muted" style="margin:4px 0 0">'+esc(fechaLarga(hdr.fecha||""))+(hdr.hora?(' · '+esc(hora12(hdr.hora))):"")+(hdr.turno?(' · '+esc(hdr.turno)):"")+'</p>'+(hdr.hechoPor?('<p class="muted" style="margin:4px 0 0">Realizado por '+esc(hdr.hechoPor)+'</p>'):"")+'</div>'
     +(!readonly?'<button class="btn primary" id="btn-save-history">💾 '+(editing?'Guardar cambios':'Guardar en historial')+'</button>':"")
     +(editing?'<button class="btn ghost" id="btn-cancel-edit">Cancelar edición</button>':"")
@@ -1823,7 +1838,10 @@ function renderSheet(){
     window.scrollTo({top:Math.max(0,head.offsetTop-off-8),behavior:"smooth"});
   }));
   const sh=document.getElementById("btn-save-history");
-  if(sh) sh.addEventListener("click",saveToHistory);
+  if(sh) sh.addEventListener("click",()=>{
+    const isEdit=!!(S.draft&&S.draft._editId);
+    showConfirmModal(isEdit?"Guardar cambios":"Guardar en historial", isEdit?"¿Guardar los cambios en este inventario?":"¿Guardar este inventario en el historial?", saveToHistory);
+  });
   const ce=document.getElementById("btn-cancel-edit");
   if(ce) ce.addEventListener("click",()=>{
     if(confirm("¿Cancelar la edición? Se perderán los cambios.")){
@@ -1994,10 +2012,12 @@ async function exportPdf(rec){
     wrap.remove();
     const fname="keep-inventory-"+fecha+".pdf";
     const file=new File([blob],fname,{type:"application/pdf"});
-    if(navigator.canShare&&navigator.canShare({files:[file]})){
-      try{ await navigator.share({files:[file],title:"Keep Inventory",text:"Inventario del día"}); toast("PDF compartido"); return; }catch(e){ if(e&&e.name==="AbortError") return; }
+    if(navigator.share){
+      try{ await navigator.share({files:[file],title:"Keep Inventory",text:"Inventario del día"}); toast("PDF compartido"); return; }
+      catch(e){ if(e&&e.name==="AbortError") return; console.warn("share pdf",e); }
     }
     saveFileBlob(blob,fname);
+    toast("PDF listo — tu navegador no mostró el menú para compartir, se descargó el archivo");
   }catch(e){
     console.warn("exportPdf",e);
     toast("No se pudo generar el PDF, abriendo impresión");
@@ -2314,6 +2334,31 @@ function applyRecipeSearch(){
   const nr=document.getElementById("cfg-recipe-no-results");
   if(nr) nr.hidden=!(q!==""&&visible===0);
 }
+
+let cfgBaseline=null;
+function setCfgBaseline(){ cfgBaseline=JSON.stringify(S.cfg); }
+function cfgChanged(){ return cfgBaseline!==null && JSON.stringify(S.cfg)!==cfgBaseline; }
+function showCfgConfirm(onSave,onDiscard){
+  const old=document.getElementById("cfg-confirm-modal");
+  if(old) old.remove();
+  const d=document.createElement("div");
+  d.id="cfg-confirm-modal";
+  d.className="modal-bg";
+  d.innerHTML='<div class="modal"><h3>Cambios en configuración</h3><p class="muted">Hiciste cambios en Inventario o Explosión. ¿Guardar o descartar?</p><button class="btn primary" id="cfg-save-btn">Guardar cambios</button><button class="btn secondary" id="cfg-discard-btn">Descartar cambios</button><button class="btn ghost" id="cfg-stay-btn">Seguir editando</button></div>';
+  document.body.appendChild(d);
+  document.getElementById("cfg-save-btn").addEventListener("click",()=>{ d.remove(); onSave(); });
+  document.getElementById("cfg-discard-btn").addEventListener("click",()=>{ d.remove(); onDiscard(); });
+  document.getElementById("cfg-stay-btn").addEventListener("click",()=>{ d.remove(); });
+}
+function confirmCfgExit(onProceed){
+  if(ui.view!=="config" || !cfgChanged()){ onProceed(); return; }
+  showCfgConfirm(()=>{
+    cfgBaseline=JSON.stringify(S.cfg); save(); toast("Configuración guardada"); onProceed();
+  },()=>{
+    S.cfg=JSON.parse(cfgBaseline); save(); toast("Cambios descartados"); onProceed();
+  });
+}
+
 function renderConfig(){
   const el=document.getElementById("view-config");
   const tab=ui.cfgTab||"general";
@@ -2390,7 +2435,10 @@ function renderConfig(){
     h+='<button class="btn secondary" id="btn-reset-cfg">Restablecer valores iniciales</button>';
   }
   el.innerHTML=h;
-  el.querySelectorAll("[data-cfgtab]").forEach(b=>b.addEventListener("click",()=>{ui.cfgTab=b.dataset.cfgtab;renderConfig();}));
+  el.querySelectorAll("[data-cfgtab]").forEach(b=>b.addEventListener("click",()=>{
+    const go=()=>{ ui.cfgTab=b.dataset.cfgtab; renderConfig(); };
+    if((tab==="inventario"||tab==="explosion") && cfgChanged()){ confirmCfgExit(go); } else go();
+  }));
   // Tamaño de letra: se guarda en prefs (por dispositivo, no se comparte)
   // y se aplica en el momento; el cambio se ve en toda la app.
   el.querySelectorAll("[data-fontsize]").forEach(b=>b.addEventListener("click",()=>{
@@ -2400,11 +2448,14 @@ function renderConfig(){
   el.querySelectorAll("[data-move]").forEach(b=>b.addEventListener("click",()=>{
     const pid=b.dataset.move;
     const ng=S.cfg[pid].group==="contable"?"nocontable":"contable";
-    const keepUnit=S.cfg[pid].envUnit;
-    S.cfg[pid]=cfgGroupDefaults(ng);
-    if(ng==="nocontable") S.cfg[pid].envUnit=keepUnit||"kg";
-    touchCfg(); renderConfig();
-    toast("Insumo movido a "+(ng==="contable"?"Contables":"No contables"));
+    const prod=PRODUCTS.find(p=>p.id===pid);
+    showConfirmModal("Cambiar grupo", "⚠️ Mover '"+(prod?prod.name:pid)+"' de "+(ng==="contable"?"No contables a Contables":"Contables a No contables")+" reinicia su método de conteo. ¿Continuar?", ()=>{
+      const keepUnit=S.cfg[pid].envUnit;
+      S.cfg[pid]=cfgGroupDefaults(ng);
+      if(ng==="nocontable") S.cfg[pid].envUnit=keepUnit||"kg";
+      touchCfg(); renderConfig();
+      toast("Insumo movido a "+(ng==="contable"?"Contables":"No contables"));
+    });
   }));
   el.querySelectorAll("[data-add-bag]").forEach(b=>b.addEventListener("click",()=>{
     const pid=b.dataset.addBag;
@@ -3070,6 +3121,7 @@ async function initSync(){
   }catch(e){ syncStatus="offline"; console.warn("initSync",e); }
 }
 window.addEventListener("online",()=>{ if(syncUser) syncReconcile(); });
+window.addEventListener("beforeunload",e=>{ if(cfgChanged()){ e.preventDefault(); e.returnValue=""; } });
 
 function showDraftResume(){
   if(!S.draft||!draftHasData(S.draft)||S.draft._editId) return;
