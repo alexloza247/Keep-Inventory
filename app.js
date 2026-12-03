@@ -2062,26 +2062,32 @@ function renderHistory(){
   if(!S.history.length){
     h+='<div class="card"><p class="muted">Aún no hay inventarios guardados. Cuando termines un conteo, guárdalo desde la <b>Hoja final</b>.</p></div>';
   }
-  let lastMonthKey="";
+  // Agrupar por mes (YYYY-MM), meses de más reciente a más viejo
+  const groups={};
+  const order=[];
   S.history.forEach(rec=>{
-    const hdr=rec.header||{};
-    const mk=(hdr.fecha||"").slice(0,7);
-    if(mk!==lastMonthKey){
-      lastMonthKey=mk;
-      const mm=/^(\d{4})-(\d{2})$/.exec(mk);
-      const mLabel=mm?(MESES[parseInt(mm[2],10)-1].charAt(0).toUpperCase()+MESES[parseInt(mm[2],10)-1].slice(1)+" "+mm[1]):"Sin fecha";
-      const mCount=S.history.filter(r=>((r.header&&r.header.fecha)||"").slice(0,7)===mk).length;
-      h+='<h3 class="sec">'+esc(mLabel)+' · '+mCount+' inventario'+(mCount===1?"":"s")+'</h3>';
-    }
-    const counted=PRODUCTS.filter(p=>invTotal(rec,p.id)!==0).length;
-    const f1=fechaLarga(hdr.fecha);
-    const h12=hora12(hdr.hora);
-    h+='<div class="hist-item"><b>'+esc(f1)+(h12?' · '+esc(h12):'')+'</b><br>'
-      +'<span class="muted">'+esc(hdr.sucursal||"Sin sucursal")+' · '+counted+' productos con inventario</span>'
-      +(rec._by?'<br><span class="muted">Realizado por '+esc(rec._by)+'</span>':'')
-      +'<div class="row" style="margin-top:8px"><button class="btn small primary" data-view-hist="'+rec.id+'">Ver hoja</button>'
-      +'<button class="btn small secondary" data-edit-hist="'+rec.id+'">Editar</button>'
-      +'<button class="btn small ghost" data-del-hist="'+rec.id+'">Borrar</button></div></div>';
+    const mk=((rec.header&&rec.header.fecha)||"").slice(0,7)||"sin-fecha";
+    if(!groups[mk]){ groups[mk]=[]; order.push(mk); }
+    groups[mk].push(rec);
+  });
+  order.sort((a,b)=> b.localeCompare(a));
+  order.forEach(mk=>{
+    const recs=groups[mk];
+    const mm=/^(\d{4})-(\d{2})$/.exec(mk);
+    const mLabel=mm?(MESES[parseInt(mm[2],10)-1].charAt(0).toUpperCase()+MESES[parseInt(mm[2],10)-1].slice(1)+" "+mm[1]):"Sin fecha";
+    h+='<h3 class="sec">'+esc(mLabel)+' · '+recs.length+' inventario'+(recs.length===1?"":"s")+'</h3>';
+    recs.forEach(rec=>{
+      const hdr=rec.header||{};
+      const counted=PRODUCTS.filter(p=>invTotal(rec,p.id)!==0).length;
+      const f1=fechaLarga(hdr.fecha);
+      const h12=hora12(hdr.hora);
+      h+='<div class="hist-item"><b>'+esc(f1)+(h12?' · '+esc(h12):'')+'</b><br>'
+        +'<span class="muted">'+esc(hdr.sucursal||"Sin sucursal")+' · '+counted+' productos con inventario</span>'
+        +(rec._by?'<br><span class="muted">Realizado por '+esc(rec._by)+'</span>':'')
+        +'<div class="row" style="margin-top:8px"><button class="btn small primary" data-view-hist="'+rec.id+'">Ver hoja</button>'
+        +'<button class="btn small secondary" data-edit-hist="'+rec.id+'">Editar</button>'
+        +'<button class="btn small ghost" data-del-hist="'+rec.id+'">Borrar</button></div></div>';
+    });
   });
   el.innerHTML=h;
   el.querySelectorAll("[data-view-hist]").forEach(b=>b.addEventListener("click",()=>{
