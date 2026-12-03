@@ -75,6 +75,17 @@
      clase (con reflow forzado) para que la animación se repita. */
   @keyframes stepIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
   #view-count.step-anim{animation:stepIn .22s ease-out}
+  @keyframes viewIn{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:none}}
+  @keyframes viewInBack{from{opacity:0;transform:translateX(-14px)}to{opacity:1;transform:none}}
+  .view-anim-fwd{animation:viewIn .22s ease-out}
+  .view-anim-back{animation:viewInBack .22s ease-out}
+  .modal-bg{animation:fadeIn .18s ease-out}
+  @keyframes fadeIn{from{opacity:0}to{opacity:1}}
+  .modal{animation:popIn .18s ease-out}
+  @keyframes popIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:scale(1)}}
+  .btn:active{transform:scale(.97)}
+  .hist-item,.card,.prod{animation:fadeUp .25s ease-out}
+  @keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
   /* Resumen en pantalla: líneas etiqueta:valor por producto */
   .resumen-lines{margin-top:6px}
   .resumen-line{display:flex;justify-content:space-between;gap:8px;align-items:baseline;border-bottom:1px dashed #F0E2C8;padding:4px 0;font-size:calc(14px * var(--fs))}

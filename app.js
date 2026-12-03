@@ -1133,6 +1133,8 @@ function countedInPart(rec,part){
    tiene posición guardada, empieza arriba como siempre. */
 const scrollPos={};
 function show(view){
+  const prevIdx=["count","sheet","history","config"].indexOf(ui.view);
+  const nextIdx=["count","sheet","history","config"].indexOf(view);
   scrollPos[ui.view]=window.scrollY;
   ui.view=view;
   document.querySelectorAll("#nav button").forEach(b=>b.classList.toggle("on",b.dataset.view===view));
@@ -1143,6 +1145,8 @@ function show(view){
   if(view==="sheet") renderSheet();
   if(view==="history") renderHistory();
   if(view==="config"){ setCfgBaseline(); renderConfig(); }
+  const viewEl=document.getElementById("view-"+view);
+  if(viewEl){ viewEl.classList.remove("view-anim-fwd","view-anim-back"); void viewEl.offsetWidth; viewEl.classList.add(nextIdx>=prevIdx?"view-anim-fwd":"view-anim-back"); }
   /* La navegación rápida (slider + botones flotantes) solo se ve
      mientras se está contando (hay borrador); en el encabezado de
      Nuevo inventario y en Hoja, Historial y Configuración se esconde. */
@@ -1150,10 +1154,38 @@ function show(view){
   window.scrollTo(0,scrollPos[view]||0);
   updateThumb();
 }
+
+/* Deslizar entre pestañas superiores (Contar / Hoja / Historial / Configuración) */
+let touchStartX=0, touchStartY=0;
+document.addEventListener("touchstart",e=>{
+  const t=e.touches[0]; touchStartX=t.clientX; touchStartY=t.clientY;
+},{passive:true});
+document.addEventListener("touchend",e=>{
+  const t=e.changedTouches[0];
+  const dx=t.clientX-touchStartX, dy=t.clientY-touchStartY;
+  if(Math.abs(dx)<60 || Math.abs(dx)<Math.abs(dy)*1.5) return;
+  const views=["count","sheet","history","config"];
+  const idx=views.indexOf(ui.view);
+  if(idx<0) return;
+  let nextIdx = dx<0 ? idx+1 : idx-1;
+  if(nextIdx<0||nextIdx>=views.length) return;
+  confirmCfgExit(()=>show(views[nextIdx]));
+},{passive:true});
+
 document.getElementById("nav").addEventListener("click",e=>{
   const b=e.target.closest("button[data-view]");
   if(b) confirmCfgExit(()=>show(b.dataset.view));
 });
+
+
+function bindDiscard(){
+  const b=document.getElementById("btn-discard");
+  if(b) b.addEventListener("click",()=>{
+    if(confirm("¿Descartar el borrador? Se perderá el conteo sin guardar.")){
+      S.draft=null; save(); show("count");
+    }
+  });
+}
 
 /* ============ Navegación rápida en Contar ============
    Dos botones flotantes en la esquina inferior derecha (↑ arriba,
@@ -1430,7 +1462,7 @@ function renderCount(){
     +'<div class="parttabs">'+partTabsHtml(part)+'</div>'
     +'<p class="muted">'+esc(S.draft.header.sucursal||"Sin sucursal")+' · '+esc(fechaLarga(S.draft.header.fecha))+(S.draft.header.hora?(' · '+esc(hora12(S.draft.header.hora))):"")+(S.draft.header.turno?(' · '+esc(S.draft.header.turno)):"")+(S.draft.header.hechoPor?' · por '+esc(S.draft.header.hechoPor):'')+' · <span id="count-progress"></span></p>'
     +'<div class="secchips">'+SECTIONS.map((s,i)=>'<button class="secchip" data-secjump="'+i+'">'+esc(s)+'</button>').join("")+'</div></div>'
-    +'<div class="card" style="background:#FFF3E0;border:2px solid #E8C88A"><p style="margin:0;font-weight:700;color:#8E1616">Anota aquí todo lo que hay en el '+(part===1?'cuarto frío':'área de la cocina')+', insumo por insumo.</p></div>'
+    +'<div class="card" style="background:#ffffff;border:2px solid #E8C88A"><p style="margin:0;font-weight:700;color:#8E1616">Anota aquí todo lo que hay en el '+(part===1?'cuarto frío':'área de la cocina')+', insumo por insumo.</p></div>'
     +(unconfigured?'<p class="hint">⚠️ '+unconfigured+' insumo(s) sin tamaño de envase — configúralos en Configuración para poder contar bolsas.</p>':"")
     +'<div id="count-list">';
   SECTIONS.forEach(sec=>{
@@ -1510,9 +1542,11 @@ function renderExplosion(){
     return '<div class="expl-brk" data-expl-brk="'+b.key+'"><div class="prod-head"><span><b>'+esc(b.label)+'</b> <span class="um">'+fmt(b.n)+' pizza'+(b.n===1?"":"s")+'</span></span></div>'
       +b.fields.map(f=>'<div class="prod-head"><span>'+RECIPE_FIELDS[f]+' <span class="um">KG</span></span><span class="tot">'+fmt(b.vals[f])+' <small>kg</small></span></div>').join("")+'</div>';
   }).join("")+'</div>':"";
-  let h='<div id="count-head"><h2>Explosión</h2>'
-    +'<div class="parttabs">'+partTabsHtml(3)+'</div></div>'
-    +'<div class="card" style="background:#FFF3E0;border:2px solid #E8C88A"><p style="margin:0;font-weight:700;color:#8E1616">Insumos que se usaron para las pizzas que quedaron en el inventario, según las recetas. Ya viene calculado: solo léelo y confírmalo.</p></div>'
+  const hdrE=S.draft.header||{};
+  let h='<div id="count-head"><div class="count-head-row"><h2>Explosión</h2><button class="btn ghost btn-discard-top" id="btn-discard">Descartar borrador</button></div>'
+    +'<div class="parttabs">'+partTabsHtml(3)+'</div>'
+    +'<p class="muted">'+esc(hdrE.sucursal||"Sin sucursal")+' · '+esc(fechaLarga(hdrE.fecha||""))+(hdrE.hora?(' · '+esc(hora12(hdrE.hora))):"")+(hdrE.turno?(' · '+esc(hdrE.turno)):"")+(hdrE.hechoPor?(' · por '+esc(hdrE.hechoPor)):"")+'</p></div>'
+    +'<div class="card" style="background:#ffffff;border:2px solid #E8C88A"><p style="margin:0;font-weight:700;color:#8E1616">Insumos que se usaron para las pizzas que quedaron en el inventario, según las recetas. Ya viene calculado: solo léelo y confírmalo.</p></div>'
     +'<div class="card"><p class="muted" style="margin:0"><b>Pizzas contadas</b><br>Familiar: '+fmt(qF)+' de queso · '+fmt(ppF)+' de peperonni<br>Chica: '+fmt(qC)+' de queso · '+fmt(ppC)+' de peperonni.</p></div>'
     +brkHtml
     +'<div class="card"><p class="muted"><b>Total</b></p>'
@@ -1531,6 +1565,7 @@ function renderExplosion(){
     save(); ui.part=4; renderCount(); stepAnim(); stepTransition(4); window.scrollTo(0,0);
   });
   document.getElementById("btn-back-part2").addEventListener("click",()=>{ui.part=2;renderCount();stepAnim();stepTransition(2);window.scrollTo(0,0);});
+  bindDiscard();
   updateThumb();
 }
 
@@ -1545,11 +1580,11 @@ function renderExplosion(){
 function renderKardex(){
   const el=document.getElementById("view-count");
   const rec=S.draft;
-  let h='<div id="count-head"><h2>Confirmar Kardex</h2>'
+  let h='<div id="count-head"><div class="count-head-row"><h2>Confirmar Kardex</h2><button class="btn ghost btn-discard-top" id="btn-discard">Descartar borrador</button></div>'
     +'<div class="parttabs">'+partTabsHtml(4)+'</div>'
     +'<p class="muted">'+esc(rec.header.sucursal||"Sin sucursal")+' · '+esc(fechaLarga(rec.header.fecha))+(rec.header.hora?(' · '+esc(hora12(rec.header.hora))):"")+(rec.header.turno?(' · '+esc(rec.header.turno)):"")+(rec.header.hechoPor?' · por '+esc(rec.header.hechoPor):'')+'</p>'
     +'<div class="secchips">'+SECTIONS.map((s,i)=>'<button class="secchip" data-secjump="'+i+'">'+esc(s)+'</button>').join("")+'</div></div>'
-    +'<div class="card"><p class="muted" style="margin:0">Escribe el kardex de cada producto (lo que marca el sistema).<br>El DIF se calcula solo: <b>INV − KARDEX</b>.</p></div>'
+    +'<div class="card" style="background:#ffffff;border:2px solid #E8C88A"><p style="margin:0;font-weight:700;color:#8E1616">Escribe el kardex de cada producto (lo que marca el sistema).<br>El DIF se calcula solo: INV − KARDEX.</p></div>'
     +'<div id="kardex-list">';
   SECTIONS.forEach(sec=>{
     h+='<h3 class="sec" data-resumen-sec="'+sec+'">'+sec+'</h3>';
@@ -1574,6 +1609,7 @@ function renderKardex(){
   document.getElementById("btn-to-confirm").addEventListener("click",()=>{save();ui.part=5;renderCount();stepAnim();stepTransition(5);window.scrollTo(0,0);});
   document.getElementById("btn-view-sheet-kardex").addEventListener("click",()=>{save();show("sheet");});
   document.getElementById("btn-back-explosion").addEventListener("click",()=>{ui.part=3;renderCount();stepAnim();stepTransition(3);window.scrollTo(0,0);});
+  bindDiscard();
   updateThumb();
 }
 /* Pasos del checklist que aún no están terminados (para la advertencia
@@ -1630,9 +1666,9 @@ function renderConfirmacion(){
   const kardDone=PRODUCTS.some(p=>num(rec.kardex&&rec.kardex[p.id])!==0);
   const miss=missingSteps(rec);
   const chk=(ok)=>ok?'<span class="chk ok">✓</span>':'<span class="chk no">○</span>';
-  let h='<div id="count-head"><h2>Final</h2>'
+  let h='<div id="count-head"><div class="count-head-row"><h2>Final</h2><button class="btn ghost btn-discard-top" id="btn-discard">Descartar borrador</button></div>'
     +'<div class="parttabs">'+partTabsHtml(5)+'</div>'
-    +'<div class="card" style="background:#FFF3E0;border:2px solid #E8C88A"><p style="margin:0;font-weight:700;color:#8E1616">Revisa que todo esté terminado y corrige aquí la fecha, la hora y quién hizo el inventario si algo se llenó mal al empezar.</p></div></div>'
+    +'<div class="card" style="background:#ffffff;border:2px solid #E8C88A"><p style="margin:0;font-weight:700;color:#8E1616">Revisa que todo esté terminado y corrige aquí la fecha, la hora y quién hizo el inventario si algo se llenó mal al empezar.</p></div></div>'
     +'<div class="card"><p class="muted"><b>Pasos terminados</b></p>'
     +'<div class="chk-row">'+chk(c1>0)+'<span><b>Cuarto frío</b> · '+c1+'/'+PRODUCTS.length+' productos con conteo</span></div>'
     +'<div class="chk-row">'+chk(c2>0)+'<span><b>Cocina</b> · '+c2+'/'+PRODUCTS.length+' productos con conteo</span></div>'
@@ -1666,6 +1702,7 @@ function renderConfirmacion(){
     if(miss.length) showStepWarning(miss,go); else go();
   });
   document.getElementById("btn-back-kardex").addEventListener("click",()=>{ui.part=4;renderCount();stepAnim();stepTransition(4);window.scrollTo(0,0);});
+  bindDiscard();
   updateThumb();
 }
 document.getElementById("view-count").addEventListener("input",e=>{
