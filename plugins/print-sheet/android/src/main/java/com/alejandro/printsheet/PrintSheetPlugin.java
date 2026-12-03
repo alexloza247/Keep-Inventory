@@ -49,7 +49,7 @@ public class PrintSheetPlugin extends Plugin {
                     call.reject("El teléfono no tiene servicio de impresión");
                     return;
                 }
-                String jobName = "Hoja del dia - Quesi-Helper";
+                String jobName = call.getString("jobName", "Hoja del dia - Quesi-Helper");
                 PrintDocumentAdapter adapter = webView.createPrintDocumentAdapter(jobName);
                 // Tamaño carta y márgenes mínimos fijos: sin esto, el diálogo
                 // usa los valores por defecto del sistema/impresora (tamaño

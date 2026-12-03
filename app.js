@@ -863,9 +863,9 @@ function toast(msg){const t=document.getElementById("toast");t.textContent=msg;t
    sistema (Guardar como PDF o impresora). En el navegador sigue siendo
    window.print() como siempre. */
 function hasCapPrintSheet(){try{var C=window.Capacitor;return !!(C&&C.Plugins&&C.Plugins.PrintSheet&&C.Plugins.PrintSheet.print)}catch(e){return false}}
-function printSheetNative(){
+function printSheetNative(jobName){
   if(hasCapPrintSheet()){
-    var p=window.Capacitor.Plugins.PrintSheet.print();
+    var p=window.Capacitor.Plugins.PrintSheet.print(jobName?{jobName:jobName}:undefined);
     if(p&&p.catch)p.catch(function(){toast("No se pudo abrir la impresión");});
   } else {
     window.print();
@@ -1887,7 +1887,12 @@ function renderSheet(){
   document.getElementById("btn-print-share").addEventListener("click",()=>{
     if(hasCapPrintSheet()){
       renderPrintSheet(currentRec());
-      printSheetNative();
+      const rec=currentRec(); const hdr=rec.header||{};
+      const fechaRaw=(hdr.fecha||"").replace(/[^0-9-]/g,"");
+      const fp=fechaRaw.split("-");
+      const fechaFmt=fp.length===3?fp[2]+"-"+fp[1]+"-"+fp[0]:(fechaRaw||"inventario");
+      const sucursalName=(hdr.sucursal||"Inventario").replace(/[^A-Za-z0-9\u00C0-\u017F -]/g,"").trim()||"Inventario";
+      printSheetNative(sucursalName+"_"+fechaFmt);
     } else {
       exportPdf(currentRec());
     }
@@ -2037,8 +2042,13 @@ async function exportPdf(rec){
   // APK: usar impresión nativa de Android (Guardar como PDF) — html2pdf sale en blanco en el WebView
   if(hasCapPrintSheet()){
     renderPrintSheet(rec);
+    const hdr2=rec.header||{};
+    const fechaRaw2=(hdr2.fecha||"").replace(/[^0-9-]/g,"");
+    const fp2=fechaRaw2.split("-");
+    const fechaFmt2=fp2.length===3?fp2[2]+"-"+fp2[1]+"-"+fp2[0]:(fechaRaw2||"inventario");
+    const sucursalName2=(hdr2.sucursal||"Inventario").replace(/[^A-Za-z0-9\u00C0-\u017F -]/g,"").trim()||"Inventario";
     toast("Abriendo impresión — elige \"Guardar como PDF\"");
-    printSheetNative();
+    printSheetNative(sucursalName2+"_"+fechaFmt2);
     return;
   }
   toast("Generando PDF…");

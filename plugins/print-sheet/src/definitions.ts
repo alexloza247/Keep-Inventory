@@ -1,3 +1,3 @@
 export interface PrintSheetPlugin {
-    print(): Promise<{ ok: boolean }>;
+    print(options?: { jobName?: string }): Promise<{ ok: boolean }>;
 }
