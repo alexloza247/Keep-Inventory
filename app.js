@@ -721,7 +721,7 @@ function defaultCfg(){
    parte de la configuración de productos: no se comparten con el texto
    QUESIHELPER-CONFIG:. */
 let S={cfg:defaultCfg(),history:[],draft:null,prefs:{sucursal:"",turno:"1 y 2",fontSize:"normal",hechoPor:""}};
-let ui={view:"count",part:1,histId:null,cfgTab:"general",cfgSearch:""};
+let ui={view:"count",part:1,histId:null,cfgTab:"general",cfgSearch:"",cfgRecipeSearch:""};
 function load(){
   try{
     const raw=localStorage.getItem(LS);
@@ -836,6 +836,25 @@ function num(v){const n=parseFloat(v);return isNaN(n)?0:n;}
 function fmt(n){if(!isFinite(n))n=0;const r=Math.round(n*1000)/1000;return String(r);}
 function isoDate(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function hhmm(d){return String(d.getHours()).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0");}
+/* Fecha larga en español: "Miércoles 2 de diciembre de 2026" (desde ISO). */
+const DIAS_SEMANA=["domingo","lunes","martes","miércoles","jueves","viernes","sábado"];
+const MESES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
+function fechaLarga(iso){
+  const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||"");
+  if(!m) return iso||"Sin fecha";
+  const d=new Date(+m[1],+m[2]-1,+m[3]);
+  const dia=DIAS_SEMANA[d.getDay()];
+  return dia.charAt(0).toUpperCase()+dia.slice(1)+" "+d.getDate()+" de "+MESES[d.getMonth()]+" de "+d.getFullYear();
+}
+/* Hora 24h "15:24" → "3:24 pm". */
+function hora12(hhmm){
+  const m=/^(\d{1,2}):(\d{2})/.exec(hhmm||"");
+  if(!m) return hhmm||"";
+  let h=parseInt(m[1],10);
+  const ap=h>=12?"pm":"am";
+  h=h%12; if(h===0) h=12;
+  return h+":"+m[2]+" "+ap;
+}
 function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
 function toast(msg){const t=document.getElementById("toast");t.textContent=msg;t.classList.add("show");clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove("show"),2600);}
 
@@ -1124,10 +1143,10 @@ function show(view){
   if(view==="sheet") renderSheet();
   if(view==="history") renderHistory();
   if(view==="config") renderConfig();
-  /* La navegación rápida (slider + botones flotantes) solo se ve en
-     Contar, en sus tres vistas; en Hoja, Historial y Configuración
-     se esconde. */
-  document.getElementById("quicknav").hidden=(view!=="count");
+  /* La navegación rápida (slider + botones flotantes) solo se ve
+     mientras se está contando (hay borrador); en el encabezado de
+     Nuevo inventario y en Hoja, Historial y Configuración se esconde. */
+  updateQuickNav();
   window.scrollTo(0,scrollPos[view]||0);
   updateThumb();
 }
@@ -1150,6 +1169,12 @@ document.getElementById("nav").addEventListener("click",e=>{
    se quede con el gesto). El slider va centrado en el borde derecho
    y los botones abajo a la derecha, para que no se solapen. */
 const quicknavEl=document.getElementById("quicknav");
+/* La navegación rápida solo se muestra mientras se está contando
+   (vista Contar con borrador activo); en el encabezado de Nuevo
+   inventario no debe aparecer. */
+function updateQuickNav(){
+  document.getElementById("quicknav").hidden=!(ui.view==="count"&&S.draft);
+}
 const sliderEl=document.getElementById("scrollslider");
 const thumbEl=document.getElementById("scroll-thumb");
 function maxScroll(){ return Math.max(0,document.documentElement.scrollHeight-window.innerHeight); }
@@ -1315,10 +1340,25 @@ function partTabsHtml(on){
   return '<button data-part="1" class="'+(on===1?"on":"")+'">1 · Cuarto frío</button>'
     +'<button data-part="2" class="'+(on===2?"on":"")+'">2 · Cocina</button>'
     +'<button data-part="3" class="'+(on===3?"on":"")+'">3 · Explosión</button>'
-    +'<button data-part="4" class="'+(on===4?"on":"")+'">4 · Kardex</button>';
+    +'<button data-part="4" class="'+(on===4?"on":"")+'">4 · Kardex</button>'
+    +'<button data-part="5" class="'+(on===5?"on":"")+'">5 · Confirmación</button>';
+}
+/* Reinicia la animación de transición del contenido de Contar. Se llama
+   solo al cambiar de paso (pestañas, botones Siguiente/Volver,
+   confirmar, empezar conteo), no en cada render. */
+function stepAnim(){
+  const el=document.getElementById("view-count");
+  el.classList.remove("step-anim");
+  void el.offsetWidth;
+  el.classList.add("step-anim");
+}
+/* Mensaje que acompaña la transición a cada paso del conteo. */
+function stepMsg(part){
+  return {1:"trasladando al cuarto frío",2:"trasladando a la cocina",3:"calculando explosión",4:"trasladando al kardex",5:"revisando la confirmación"}[part]||"";
 }
 function renderCount(){
   const el=document.getElementById("view-count");
+  updateQuickNav();
   if(!S.draft){
     devOpen.clear();
     el.innerHTML='<h2>Nuevo inventario del día</h2>'
@@ -1350,8 +1390,8 @@ function renderCount(){
       S.draft.header.hechoPor=hp;
       S.draft.header.fecha=document.getElementById("h-fecha").value||isoDate(new Date());
       S.draft.header.hora=document.getElementById("h-hora").value||hhmm(new Date());
-      ui.part=1; save(); renderCount();
-      toast("Conteo iniciado · Cuarto frío");
+      ui.part=1; save(); renderCount(); stepAnim();
+      toast(stepMsg(1));
     });
     updateThumb();
     return;
@@ -1361,9 +1401,10 @@ function renderCount(){
   // después de las dos partes de conteo.
   if(part===3){ renderExplosion(); return; }
   if(part===4){ renderKardex(); return; }
+  if(part===5){ renderConfirmacion(); return; }
   const partName=part===1?"Cuarto frío":"Cocina";
   const unconfigured=PRODUCTS.filter(p=>S.cfg[p.id].group==="nocontable"&&!bagTypesOf(S.cfg[p.id]).some(t=>num(t.size)>0)).length;
-  let h='<div id="count-head"><h2>Conteo · '+partName+'</h2>'
+  let h='<div id="count-head"><div class="count-head-row"><h2>Conteo · '+partName+'</h2><button class="btn ghost btn-discard-top" id="btn-discard">Descartar borrador</button></div>'
     +'<div class="parttabs">'+partTabsHtml(part)+'</div>'
     +'<p class="muted">'+esc(S.draft.header.sucursal||"Sin sucursal")+' · '+esc(S.draft.header.turno||"Sin turno")+' · '+esc(S.draft.header.fecha)+' '+esc(S.draft.header.hora)+(S.draft.header.hechoPor?' · por '+esc(S.draft.header.hechoPor):'')+' · <span id="count-progress"></span></p>'
     +'<div class="secchips">'+SECTIONS.map((s,i)=>'<button class="secchip" data-secjump="'+i+'">'+esc(s)+'</button>').join("")+'</div></div>'
@@ -1380,18 +1421,17 @@ function renderCount(){
   if(part===1) h+='<button class="btn primary" id="btn-next-part">Siguiente: Cocina →</button>';
   else h+='<button class="btn primary" id="btn-to-explosion">Siguiente: Explosión →</button>';
   h+='<button class="btn secondary" id="btn-view-sheet">Ver hoja (con lo que llevo)</button>';
-  h+='<button class="btn ghost" id="btn-discard">Descartar borrador</button>';
   el.innerHTML=h;
   updateCountHeadTop();
-  el.querySelectorAll(".parttabs button").forEach(b=>b.addEventListener("click",()=>{ui.part=parseInt(b.dataset.part,10);renderCount();}));
+  el.querySelectorAll(".parttabs button").forEach(b=>b.addEventListener("click",()=>{const np=parseInt(b.dataset.part,10);if(np!==ui.part){ui.part=np;renderCount();stepAnim();toast(stepMsg(np));}}));
   el.querySelectorAll("[data-secjump]").forEach(b=>b.addEventListener("click",()=>{
     const st=sectionStops()[parseInt(b.dataset.secjump,10)];
     if(st) window.scrollTo({top:st.y,behavior:"smooth"});
   }));
   const nb=document.getElementById("btn-next-part");
-  if(nb) nb.addEventListener("click",()=>{ui.part=2;save();renderCount();window.scrollTo(0,0);});
+  if(nb) nb.addEventListener("click",()=>{ui.part=2;save();renderCount();stepAnim();toast(stepMsg(2));window.scrollTo(0,0);});
   const te=document.getElementById("btn-to-explosion");
-  if(te) te.addEventListener("click",()=>{ui.part=3;save();renderCount();window.scrollTo(0,0);});
+  if(te) te.addEventListener("click",()=>{ui.part=3;save();renderCount();stepAnim();toast(stepMsg(3));window.scrollTo(0,0);});
   document.getElementById("btn-view-sheet").addEventListener("click",()=>{save();show("sheet");});
   document.getElementById("btn-discard").addEventListener("click",()=>{
     if(confirm("¿Descartar el borrador de este conteo? Se pierde lo capturado.")){S.draft=null;save();renderCount();}
@@ -1462,12 +1502,12 @@ function renderExplosion(){
     +'<button class="btn secondary" id="btn-back-part2">← Volver a contar (Cocina)</button>';
   el.innerHTML=h;
   updateCountHeadTop();
-  el.querySelectorAll(".parttabs button").forEach(b=>b.addEventListener("click",()=>{ui.part=parseInt(b.dataset.part,10);renderCount();}));
+  el.querySelectorAll(".parttabs button").forEach(b=>b.addEventListener("click",()=>{const np=parseInt(b.dataset.part,10);if(np!==ui.part){ui.part=np;renderCount();stepAnim();toast(stepMsg(np));}}));
   document.getElementById("btn-confirm-explosion").addEventListener("click",()=>{
     S.draft.explosion={pasta:tot.pasta,queso:tot.queso,pepperoni:tot.pepperoni,confirmed:true};
-    save(); ui.part=4; renderCount(); window.scrollTo(0,0); toast("Explosión confirmada · ahora confirma el kardex");
+    save(); ui.part=4; renderCount(); stepAnim(); toast(stepMsg(4)); window.scrollTo(0,0);
   });
-  document.getElementById("btn-back-part2").addEventListener("click",()=>{ui.part=2;renderCount();window.scrollTo(0,0);});
+  document.getElementById("btn-back-part2").addEventListener("click",()=>{ui.part=2;renderCount();stepAnim();toast(stepMsg(2));window.scrollTo(0,0);});
   updateThumb();
 }
 
@@ -1498,17 +1538,96 @@ function renderKardex(){
     });
   });
   h+='</div>'
-    +'<button class="btn primary" id="btn-view-sheet-kardex">Ver hoja final →</button>'
+    +'<button class="btn primary" id="btn-to-confirm">Siguiente: Confirmación →</button>'
+    +'<button class="btn secondary" id="btn-view-sheet-kardex">Ver hoja final →</button>'
     +'<button class="btn secondary" id="btn-back-explosion">← Volver a Explosión</button>';
   el.innerHTML=h;
   updateCountHeadTop();
-  el.querySelectorAll(".parttabs button").forEach(b=>b.addEventListener("click",()=>{ui.part=parseInt(b.dataset.part,10);renderCount();}));
+  el.querySelectorAll(".parttabs button").forEach(b=>b.addEventListener("click",()=>{const np=parseInt(b.dataset.part,10);if(np!==ui.part){ui.part=np;renderCount();stepAnim();toast(stepMsg(np));}}));
   el.querySelectorAll("[data-secjump]").forEach(b=>b.addEventListener("click",()=>{
     const st=sectionStops()[parseInt(b.dataset.secjump,10)];
     if(st) window.scrollTo({top:st.y,behavior:"smooth"});
   }));
+  document.getElementById("btn-to-confirm").addEventListener("click",()=>{save();ui.part=5;renderCount();stepAnim();toast(stepMsg(5));window.scrollTo(0,0);});
   document.getElementById("btn-view-sheet-kardex").addEventListener("click",()=>{save();show("sheet");});
-  document.getElementById("btn-back-explosion").addEventListener("click",()=>{ui.part=3;renderCount();window.scrollTo(0,0);});
+  document.getElementById("btn-back-explosion").addEventListener("click",()=>{ui.part=3;renderCount();stepAnim();toast(stepMsg(3));window.scrollTo(0,0);});
+  updateThumb();
+}
+/* Pasos del checklist que aún no están terminados (para la advertencia
+   al salir de la Confirmación). Devuelve los nombres que faltan. */
+function missingSteps(rec){
+  const miss=[];
+  if(countedInPart(rec,1)===0) miss.push("Cuarto frío");
+  if(countedInPart(rec,2)===0) miss.push("Cocina");
+  if(!(rec.explosion&&rec.explosion.confirmed)) miss.push("Explosión");
+  if(!PRODUCTS.some(p=>num(rec.kardex&&rec.kardex[p.id])!==0)) miss.push("Kardex");
+  return miss;
+}
+/* Pantalla de advertencia: falta un paso del checklist. */
+function showStepWarning(miss,onContinue){
+  const old=document.getElementById("step-warning");
+  if(old) old.remove();
+  const d=document.createElement("div");
+  d.id="step-warning";
+  d.className="modal-bg";
+  const txt=miss.length===1
+    ? "Aún no se ha realizado el paso "+miss[0]+", ¿estás seguro de continuar?"
+    : "Aún no se han realizado los pasos: "+miss.join(", ")+". ¿Estás seguro de continuar?";
+  d.innerHTML='<div class="modal"><h3>⚠️ Paso sin realizar</h3><p class="muted">'+esc(txt)+'</p>'
+    +'<button class="btn primary" id="warn-continue">Continuar de todos modos</button>'
+    +'<button class="btn secondary" id="warn-back">Volver a revisar</button></div>';
+  document.body.appendChild(d);
+  document.getElementById("warn-continue").addEventListener("click",()=>{ d.remove(); onContinue(); });
+  document.getElementById("warn-back").addEventListener("click",()=>{ d.remove(); });
+}
+
+/* ============ Pantalla Confirmación (paso 5) ============
+   Revisión final: checklist de los pasos terminados (con cuántos
+   productos contados en cada parte) y corrección de fecha, hora y
+   quién hizo el inventario, por si se llenaron mal al empezar. */
+function renderConfirmacion(){
+  const el=document.getElementById("view-count");
+  const rec=S.draft;
+  const hdr=rec.header||{};
+  const c1=countedInPart(rec,1), c2=countedInPart(rec,2);
+  const exOk=!!(rec.explosion&&rec.explosion.confirmed);
+  const kardDone=PRODUCTS.some(p=>num(rec.kardex&&rec.kardex[p.id])!==0);
+  const miss=missingSteps(rec);
+  const chk=(ok)=>ok?'<span class="chk ok">✓</span>':'<span class="chk no">○</span>';
+  let h='<div id="count-head"><h2>Confirmación</h2>'
+    +'<div class="parttabs">'+partTabsHtml(5)+'</div>'
+    +'<p class="muted">Revisa que todo esté terminado y corrige aquí la fecha, la hora y quién hizo el inventario si algo se llenó mal al empezar.</p></div>'
+    +'<div class="card"><p class="muted"><b>Pasos terminados</b></p>'
+    +'<div class="chk-row">'+chk(c1>0)+'<span><b>Cuarto frío</b> · '+c1+'/'+PRODUCTS.length+' productos con conteo</span></div>'
+    +'<div class="chk-row">'+chk(c2>0)+'<span><b>Cocina</b> · '+c2+'/'+PRODUCTS.length+' productos con conteo</span></div>'
+    +'<div class="chk-row">'+chk(exOk)+'<span><b>Explosión</b>'+(exOk?' · confirmada':' · sin confirmar')+'</span></div>'
+    +'<div class="chk-row">'+chk(kardDone)+'<span><b>Kardex</b>'+(kardDone?' · con valores capturados':' · sin capturar')+'</span></div>'
+    +'</div>'
+    +'<div class="card"><p class="muted"><b>Datos del inventario</b></p>'
+    +'<label class="f">Fecha</label><input type="date" id="c-fecha" value="'+esc(hdr.fecha||isoDate(new Date()))+'">'
+    +'<label class="f">Hora</label><input type="time" id="c-hora" value="'+esc(hdr.hora||hhmm(new Date()))+'">'
+    +'<label class="f">Hecho por</label><input type="text" id="c-hechopor" placeholder="Ej. Juan" value="'+esc(hdr.hechoPor||"")+'">'
+    +'<button class="btn primary" id="btn-save-confirm">Guardar cambios</button>'
+    +'<p class="note">La sucursal y el turno vienen de tu cuenta y no se cambian aquí.</p></div>'
+    +'<button class="btn primary" id="btn-view-sheet-confirm">Ver hoja final →</button>'
+    +'<button class="btn secondary" id="btn-back-kardex">← Volver a Kardex</button>';
+  el.innerHTML=h;
+  updateCountHeadTop();
+  el.querySelectorAll(".parttabs button").forEach(b=>b.addEventListener("click",()=>{const np=parseInt(b.dataset.part,10);if(np!==ui.part){ui.part=np;renderCount();stepAnim();toast(stepMsg(np));}}));
+  document.getElementById("btn-save-confirm").addEventListener("click",()=>{
+    S.draft.header.fecha=document.getElementById("c-fecha").value||isoDate(new Date());
+    S.draft.header.hora=document.getElementById("c-hora").value||hhmm(new Date());
+    const hp=document.getElementById("c-hechopor").value.trim();
+    S.draft.header.hechoPor=hp;
+    S.prefs.hechoPor=hp;
+    save();
+    toast("Datos guardados");
+  });
+  document.getElementById("btn-view-sheet-confirm").addEventListener("click",()=>{
+    const go=()=>{save();show("sheet");};
+    if(miss.length) showStepWarning(miss,go); else go();
+  });
+  document.getElementById("btn-back-kardex").addEventListener("click",()=>{ui.part=4;renderCount();stepAnim();toast(stepMsg(4));window.scrollTo(0,0);});
   updateThumb();
 }
 document.getElementById("view-count").addEventListener("input",e=>{
@@ -1563,6 +1682,8 @@ document.getElementById("view-count").addEventListener("change",e=>{
     save();
   }
 });
+/* Pasos del checklist que aún no están terminados (para la advertencia
+   al salir de la Confirmación). Devuelve los nombres que faltan. */
 document.getElementById("view-count").addEventListener("input",e=>{
   const inp=e.target.closest("input[data-devqty]");
   if(!inp||!S.draft) return;
@@ -1572,84 +1693,66 @@ document.getElementById("view-count").addEventListener("input",e=>{
 });
 
 /* ============ Vista Hoja final ============ */
-function sheetTableHtml(rec,sec,readonly){
-  const rows=PRODUCTS.filter(p=>p.sec===sec);
-  let h='<h3 class="sec">'+sec+'</h3><div class="scrollx"><table class="inv"><thead><tr><th>Producto</th><th>UM</th>';
-  if(sec==="TORTILLAS"){ FLAVORS.forEach(f=>{h+='<th class="flv"><b>'+f.code+'</b><small>'+esc(f.name)+'</small></th>';}); h+="<th>DEV</th><th>Dev/Mer</th>"; }
-  if(sec==="INGREDIENTES"){ h+='<th class="num">CF / COC</th><th>Dev/Mer</th>'; }
-  if(sec==="CAJAS"){ h+='<th>DEV</th><th>Dev/Mer</th>'; }
-  if(sec!=="TORTILLAS"&&sec!=="INGREDIENTES"&&sec!=="CAJAS"){ h+='<th>Dev/Mer</th>'; }
-  h+='<th class="num">INV</th><th class="num">KARDEX</th><th class="num">DIF</th></tr></thead><tbody>';
-  rows.forEach(p=>{
-    const inv=invTotal(rec,p.id);
-    const k=num(rec.kardex&&rec.kardex[p.id]);
-    const dif=inv-k;
-    // Celda Dev/Mer (todas las secciones): mismo campo manual que
-    // Ingredientes, misma fuente (rec.devmer[pid]); en blanco si es 0.
-    const devmerCell=()=>{
-      const dm=rec.devmer&&rec.devmer[p.id]!=null?rec.devmer[p.id]:"";
-      return '<td>'+(readonly?esc(dm):'<input type="number" min="0" step="0.001" inputmode="decimal" data-devmer="'+p.id+'" value="'+esc(dm)+'">')+'</td>';
-    };
-    h+='<tr data-row="'+p.id+'"><td>'+esc(p.name)+'</td><td>'+esc(p.um)+'</td>';
-    if(sec==="TORTILLAS"){
-      FLAVORS.forEach(f=>{
-        // Calculadas: suma de ambas partes (cajas × por caja + sueltas por especialidad).
-        // El canelo lleva su total en la columna C (ver flavorCellValue).
-        h+='<td class="num">'+fmt(num(flavorCellValue(rec,p.id,f.code)))+'</td>';
-      });
-      const dev=rec.dev&&rec.dev[p.id]!=null?rec.dev[p.id]:"";
-      h+='<td>'+(readonly?esc(dev):'<input type="number" min="0" step="1" inputmode="numeric" data-dev="'+p.id+'" value="'+esc(dev)+'">')+'</td>';
-      h+=devmerCell();
-    }
-    if(sec==="INGREDIENTES"){
-      // Tercer renglón: la explosión (solo queso, pasta y pepperoni).
-      // En la hoja en pantalla sale SIEMPRE, aunque sea 0 ("Expl 0"),
-      // igual que los renglones CF y Coc. Las demás filas no llevan el
-      // renglón. (En el PDF el tercer tercio sigue en blanco cuando es 0.)
-      const exKey=EXPLOSION_PRODUCTS[p.id];
-      const exVal=exKey?num(explosionOf(rec)[exKey]):0;
-      h+='<td class="num parts">CF '+fmt(partTotal(rec,p.id,1))+'<br>Coc '+fmt(partTotal(rec,p.id,2))+(exKey?'<br>Expl '+fmt(exVal):'')+'</td>';
-      const dm=rec.devmer&&rec.devmer[p.id]!=null?rec.devmer[p.id]:"";
-      h+='<td>'+(readonly?esc(dm):'<input type="number" min="0" step="0.001" inputmode="decimal" data-devmer="'+p.id+'" value="'+esc(dm)+'">')+'</td>';
-    }
-    if(sec==="CAJAS"){
-      // DEV de las cajas = cajas vacías contadas (en blanco si son 0).
-      const vac=vaciasTotal(rec,p.id);
-      h+='<td class="num">'+(vac===0?"":fmt(vac))+'</td>';
-      h+=devmerCell();
-    }
-    if(sec!=="TORTILLAS"&&sec!=="INGREDIENTES"&&sec!=="CAJAS"){
-      h+=devmerCell();
-    }
-    h+='<td class="num" data-inv="'+p.id+'"><b>'+fmt(inv)+'</b></td>';
-    h+='<td class="num">'+(readonly?esc(k===0?"":fmt(k)):'<input type="number" step="0.001" inputmode="decimal" data-kardex="'+p.id+'" value="'+(k===0?"":esc(fmt(k)))+'">')+'</td>';
-    h+='<td class="num" data-dif="'+p.id+'"><b>'+fmt(dif)+'</b></td></tr>';
+/* Vista Resumen en pantalla: cada producto con sus líneas (Vacías,
+   Con tortillas, Devolución/Merma, Inventario, Kardex, DIF, etc.)
+   para que cualquiera entienda la hoja sin analizar celdas. Es solo
+   lectura: el kardex se corrige en el paso 4 y la devolución/merma en
+   el conteo. El PDF sigue siendo la hoja de papel (printSheetHtml). */
+function resumenHtml(rec){
+  const line=(label,val,strong)=>{
+    return '<div class="resumen-line"><span>'+esc(label)+'</span><span class="resumen-val">'+(strong?'<b>'+esc(val)+'</b>':esc(val))+'</span></div>';
+  };
+  const dmOf=(pid)=>{ const v=rec.devmer&&rec.devmer[pid]!=null?rec.devmer[pid]:""; return v===""?"0":fmt(num(v)); };
+  const kardOf=(pid)=>{ const k=num(rec.kardex&&rec.kardex[pid]); return k===0?"0":fmt(k); };
+  let h="";
+  SECTIONS.forEach(sec=>{
+    h+='<h3 class="sec">'+sec+'</h3>';
+    PRODUCTS.filter(p=>p.sec===sec).forEach(p=>{
+      const inv=invTotal(rec,p.id);
+      h+='<div class="prod resumen-prod" data-row="'+p.id+'"><div class="prod-head"><span><b>'+esc(p.name)+'</b> <span class="um">'+esc(p.um)+'</span></span></div><div class="resumen-lines">';
+      if(sec==="CAJAS"){
+        const vac=vaciasTotal(rec,p.id);
+        const conTort=(p.id==="caja-familiar-qp"?cajasFamiliarTotal(rec):cajasChicaTotal(rec))-vac;
+        h+=line("Vacías",fmt(vac));
+        h+=line("Con tortillas",fmt(conTort));
+      }
+      if(sec==="TORTILLAS"){
+        FLAVORS.forEach(f=>{
+          h+=line(f.code+" · "+f.name,fmt(num(flavorCellValue(rec,p.id,f.code))));
+        });
+      }
+      if(sec!=="CAJAS"&&sec!=="TORTILLAS"){
+        h+=line("Cuarto frío",fmt(partTotal(rec,p.id,1)));
+        h+=line("Cocina",fmt(partTotal(rec,p.id,2)));
+        const exKey=EXPLOSION_PRODUCTS[p.id];
+        if(exKey) h+=line("Explosión",fmt(num(explosionOf(rec)[exKey])));
+      }
+      h+=line("Devolución/Merma",dmOf(p.id));
+      h+=line("Inventario",fmt(inv));
+      h+=line("Kardex",kardOf(p.id));
+      h+=line("DIF",fmt(difOf(rec,p.id)),true);
+      h+='</div></div>';
+    });
   });
-  h+='</tbody></table></div>';
   return h;
 }
 function renderSheet(){
   const el=document.getElementById("view-sheet");
   const rec=currentRec();
   if(!rec){
-    el.innerHTML='<h2>Hoja final</h2><div class="card"><p class="muted">Aún no hay un conteo. Ve a <b>Contar</b> para empezar el inventario del día.</p><button class="btn primary" id="btn-goto-count">Ir a contar</button></div>';
+    el.innerHTML='<h2>Resumen</h2><div class="card"><p class="muted">Aún no hay un conteo. Ve a <b>Contar</b> para empezar el inventario del día.</p><button class="btn primary" id="btn-goto-count">Ir a contar</button></div>';
     document.getElementById("btn-goto-count").addEventListener("click",()=>show("count"));
     return;
   }
   const readonly=!!ui.histId;
   const editing=!!(S.draft&&S.draft._editId);
   const hdr=rec.header||{};
-  let h='<h2>Hoja final'+(readonly?' · guardada':(editing?' · editando':""))+'</h2>'
+  let h='<h2>Resumen'+(readonly?' · guardado':(editing?' · editando':""))+'</h2>'
     +'<button class="btn secondary" id="btn-share">📤 Compartir hoja</button>'
     +'<button class="btn secondary" id="btn-copy">📋 Copiar hoja</button>'
     +'<button class="btn secondary" id="btn-print">🖨️ Imprimir / PDF</button>'
-    +'<div class="sheet"><div class="sheet-head"><div class="logo">FANÁTICOS<br>DE LA<br>PIZZA</div>'
-    +'<table><tr><td><b>SUCURSAL:</b> '+esc(hdr.sucursal||"")+'</td><td><b>TURNO:</b> '+esc(hdr.turno||"")+'</td></tr>'
-    +'<tr><td><b>FECHA:</b> '+esc(hdr.fecha||"")+'</td><td><b>HORA:</b> '+esc(hdr.hora||"")+'</td></tr>'
-    +(hdr.hechoPor?'<tr><td colspan="2"><b>HECHO POR:</b> '+esc(hdr.hechoPor)+'</td></tr>':"")+'</table>'
-    +'<div class="muted" style="text-align:right">Actualizado Junio 2025 Op</div></div>';
-  SECTIONS.forEach(sec=>{ h+=sheetTableHtml(rec,sec,readonly); });
-    +'<div class="signs"><div>Firma del Gerente</div><div>Firma del Cajero</div><div>Firma del Gerente de zona / Auditor</div></div></div>';
+    +'<div class="card"><p class="muted"><b>'+esc(hdr.sucursal||"Sin sucursal")+'</b> · '+esc(hdr.turno||"")+' · '+esc(hdr.fecha||"")+' '+esc(hdr.hora||"")+(hdr.hechoPor?' · por '+esc(hdr.hechoPor):'')+'</p></div>'
+    +resumenHtml(rec);
   if(!readonly){
     h+='<button class="btn primary" id="btn-save-history">💾 '+(editing?'Guardar cambios':'Guardar en historial')+'</button>';
   }
@@ -1830,10 +1933,13 @@ function renderHistory(){
   S.history.forEach(rec=>{
     const hdr=rec.header||{};
     const counted=PRODUCTS.filter(p=>invTotal(rec,p.id)!==0).length;
-    h+='<div class="hist-item"><b>'+esc(hdr.fecha||"Sin fecha")+' · '+esc(hdr.turno||"Sin turno")+'</b><br>'
-      +'<span class="muted">'+esc(hdr.sucursal||"Sin sucursal")+' · '+esc(hdr.hora||"")+' · '+counted+' productos con inventario'+(rec._by?' · por '+esc(rec._by):'')+'</span>'
+    const f1=fechaLarga(hdr.fecha);
+    const h12=hora12(hdr.hora);
+    h+='<div class="hist-item"><b>'+esc(f1)+(h12?' · '+esc(h12):'')+'</b><br>'
+      +'<span class="muted">'+esc(hdr.sucursal||"Sin sucursal")+' · '+counted+' productos con inventario</span>'
+      +(rec._by?'<br><span class="muted">Realizado por '+esc(rec._by)+'</span>':'')
       +'<div class="row" style="margin-top:8px"><button class="btn small primary" data-view-hist="'+rec.id+'">Ver hoja</button>'
-      +'<button class="btn small secondary" data-edit-hist="'+rec.id+'">✏️ Editar</button>'
+      +'<button class="btn small secondary" data-edit-hist="'+rec.id+'">Editar</button>'
       +'<button class="btn small ghost" data-del-hist="'+rec.id+'">Borrar</button></div></div>';
   });
   el.innerHTML=h;
@@ -1988,14 +2094,16 @@ function cfgGroupDefaults(group){
 }
 /* Pestañas de Configuración: "General" (sucursal y turno, tamaño de
    letra), "Inventario" (configuración de productos, buscador y
-   restablecer), "Explosión" (recetas), "Compartir" (compartir/importar
-   configuración) y "Sincronización" (cuenta y sincronizado). */
+   restablecer), "Explosión" (recetas, con buscador) y "Sincronización"
+   (cuenta y sincronizado). */
 function recipesConfigHtml(){
   const r=recipesOf();
   let h='<h3 class="sec">Explosión / Recetas</h3>'
-    +'<div class="card"><p class="muted">Por cada pizza, cuántos insumos se gastan (en kg). La explosión usa estas recetas para calcular los insumos de las tortillas contadas. Solo cuentan queso, pasta y pepperoni; las demás especialidades no tienen receta por el momento.</p></div>';
+    +'<div class="card"><p class="muted">Por cada pizza, cuántos insumos se gastan (en kg). La explosión usa estas recetas para calcular los insumos de las tortillas contadas. Solo cuentan queso, pasta y pepperoni; las demás especialidades no tienen receta por el momento.</p></div>'
+    +'<div style="margin:10px 0 4px"><input type="search" id="cfg-recipe-search" placeholder="🔍 Buscar receta..." value="'+esc(ui.cfgRecipeSearch||"")+'" autocomplete="off" style="width:100%;padding:10px 12px;font-size:calc(15px * var(--fs));border:1px solid #d6d3d1;border-radius:10px;background:#fff;color:#26221f"></div>'
+    +'<p id="cfg-recipe-no-results" class="note" hidden>Sin resultados</p>';
   RECIPES.forEach(def=>{
-    h+='<div class="cfg-prod"><div class="row"><span><b>'+esc(def.label)+'</b> <span class="um">por pizza</span></span></div><div class="fields">';
+    h+='<div class="cfg-prod" data-recipe-card="'+def.key+'"><div class="row"><span><b>'+esc(def.label)+'</b> <span class="um">por pizza</span></span></div><div class="fields">';
     def.fields.forEach(f=>{
       h+='<label>'+esc(RECIPE_FIELDS[f])+' (kg)<input type="number" min="0" step="0.001" inputmode="decimal" data-recipe="'+def.key+'" data-recipe-field="'+f+'" value="'+esc(r[def.key][f]==null?"":r[def.key][f])+'"></label>';
     });
@@ -2036,17 +2144,33 @@ function applyCfgSearch(){
   const nr=document.getElementById("cfg-no-results");
   if(nr) nr.hidden=!(q!==""&&visible===0);
 }
+/* Buscador de recetas (pestaña Explosión): filtra las tarjetas de receta
+   por el nombre de la pizza, sin re-renderizar. */
+function applyRecipeSearch(){
+  const el=document.getElementById("view-config");
+  if(!el) return;
+  const q=normText(ui.cfgRecipeSearch||"");
+  const si=document.getElementById("cfg-recipe-search");
+  if(si&&si.value!==(ui.cfgRecipeSearch||"")) si.value=ui.cfgRecipeSearch||"";
+  let visible=0;
+  el.querySelectorAll(".cfg-prod[data-recipe-card]").forEach(div=>{
+    const def=RECIPES.find(x=>x.key===div.dataset.recipeCard);
+    const match=q===""||(def&&normText(def.label).includes(q));
+    div.hidden=!match;
+    if(match) visible++;
+  });
+  const nr=document.getElementById("cfg-recipe-no-results");
+  if(nr) nr.hidden=!(q!==""&&visible===0);
+}
 function renderConfig(){
   const el=document.getElementById("view-config");
   const tab=ui.cfgTab||"general";
   const fsCur=FONT_SIZES[S.prefs.fontSize]?S.prefs.fontSize:"normal";
   let h="<h2>Configuración</h2>"
-    +'<p class="muted">Los valores se ponen una vez y quedan guardados hasta que los cambies aquí. Mover un insumo de grupo reinicia su método de conteo.</p>'
     +'<div class="parttabs cfgtabs">'
     +'<button data-cfgtab="general" class="'+(tab==="general"?"on":"")+'">General</button>'
     +'<button data-cfgtab="inventario" class="'+(tab==="inventario"?"on":"")+'">Inventario</button>'
     +'<button data-cfgtab="explosion" class="'+(tab==="explosion"?"on":"")+'">Explosión</button>'
-    +'<button data-cfgtab="compartir" class="'+(tab==="compartir"?"on":"")+'">Compartir</button>'
     +'<button data-cfgtab="sync" class="'+(tab==="sync"?"on":"")+'">Sincronización</button>'
     +'</div>';
   if(tab==="general"){
@@ -2057,16 +2181,6 @@ function renderConfig(){
     +'<h3 class="sec">Tamaño de letra</h3>'
     +'<div class="card"><p class="muted">Agranda (o achica) las letras de toda la app en este teléfono. Solo vale para este dispositivo: si otra persona usa la app en su teléfono, pone el tamaño que le convenga ahí. El PDF no cambia.</p>'
     +'<div class="parttabs">'+["chico","normal","grande","muygrande"].map(k=>'<button data-fontsize="'+k+'" class="'+(fsCur===k?"on":"")+'">'+FONT_SIZES[k]+'</button>').join("")+'</div></div>';
-  } else if(tab==="compartir"){
-    h+='<h3 class="sec">Compartir configuración</h3>'
-    +'<div class="card"><p class="muted">Comparte tu configuración con otra persona que use la app, para que no tenga que configurarlo todo de cero: grupos contable/no contable, cantidades por paquete (las dos de tortillas), tipos de bolsa, envases con su unidad y recipientes, y las recetas de la explosión.</p>'
-    +'<button class="btn primary" id="btn-share-cfg">📤 Compartir configuración</button>'
-    +'<label class="f">Texto de tu configuración (también se copia al compartir)</label>'
-    +'<textarea id="cfg-export-text" readonly rows="3" style="width:100%;padding:10px 9px;font-size:calc(13px * var(--fs));border:1px solid #d6d3d1;border-radius:8px;background:#fff;color:#26221f" placeholder="Toca «Compartir configuración» para generarlo"></textarea>'
-    +'<label class="f">Importar configuración (pega aquí el texto que te compartieron)</label>'
-    +'<textarea id="cfg-import-text" rows="3" style="width:100%;padding:10px 9px;font-size:calc(13px * var(--fs));border:1px solid #d6d3d1;border-radius:8px;background:#fff;color:#26221f" placeholder="QUESIHELPER-CONFIG:..."></textarea>'
-    +'<p id="cfg-import-msg" class="note" style="margin:6px 0 0"></p>'
-    +'<button class="btn secondary" id="btn-import-cfg">📥 Importar configuración</button></div>';
   } else if(tab==="sync"){
     h+=syncSectionHtml();
   } else if(tab==="explosion"){
@@ -2168,6 +2282,9 @@ function renderConfig(){
   const si=document.getElementById("cfg-search");
   if(si) si.addEventListener("input",()=>{ ui.cfgSearch=si.value; applyCfgSearch(); });
   applyCfgSearch();
+  const srs=document.getElementById("cfg-recipe-search");
+  if(srs) srs.addEventListener("input",()=>{ ui.cfgRecipeSearch=srs.value; applyRecipeSearch(); });
+  applyRecipeSearch();
 }
 document.getElementById("view-config").addEventListener("input",e=>{
   // Sucursal y turno guardados: se escriben una vez y quedan para todos
@@ -2820,4 +2937,4 @@ document.getElementById("btn-gate-eye").addEventListener("click",()=>{
   });
 });
 initSync();
-window.QH={get S(){return S;},scrollPos,PRODUCTS,SECTIONS,FLAVORS,RECIPES,DEFAULT_RECIPES,EXPLOSION_PRODUCTS,partTotal,invTotal,difOf,fmt,defaultCfg,sheetText,show,renderCount,renderSheet,renderHistory,renderConfig,flavorTotal,flavorPartTotal,flavorCellValue,tortillaPerBox,boxesPartTotal,partHasFlavors,bagTypesOf,boxesFlavorPart,partialFlavorPart,partialsOfTypePart,vaciasPart,vaciasTotal,printSheetHtml,renderPrintSheet,exportCfgText,importCfg,shareCfg,cleanCfg,cleanRecipes,recipesOf,explosionTotals,explosionOf,explosionBreakdown,sectionStops,nearestStop,updateThumb,maxScroll,b64encode,b64decode,compatCfg,compatDraftCanelo,normText,applyCfgSearch,hasCapPrintSheet,printSheetNative,FONT_SIZES,applyFontSize,updateCountHeadTop,editHist,draftHasData,migrateCaneloRecord,sbReady,syncStatusText,syncSectionHtml,mergeRemoteRows,syncReconcile,syncPushRecord,syncDeleteRecord,syncSignIn,syncSignOut,initSync,saveToHistory,stableStr,touchCfg,syncPushConfig,syncPullConfig,applyRemoteConfig,syncEmailFromUser,syncUserLabel,syncFetchProfile,applyProfileBranch,withTimeout};
+window.QH={get S(){return S;},scrollPos,PRODUCTS,SECTIONS,FLAVORS,RECIPES,DEFAULT_RECIPES,EXPLOSION_PRODUCTS,partTotal,invTotal,difOf,fmt,defaultCfg,sheetText,show,renderCount,renderSheet,renderHistory,renderConfig,flavorTotal,flavorPartTotal,flavorCellValue,tortillaPerBox,boxesPartTotal,partHasFlavors,bagTypesOf,boxesFlavorPart,partialFlavorPart,partialsOfTypePart,vaciasPart,vaciasTotal,printSheetHtml,renderPrintSheet,exportCfgText,importCfg,shareCfg,cleanCfg,cleanRecipes,recipesOf,explosionTotals,explosionOf,explosionBreakdown,sectionStops,nearestStop,updateThumb,maxScroll,b64encode,b64decode,compatCfg,compatDraftCanelo,normText,applyCfgSearch,hasCapPrintSheet,printSheetNative,FONT_SIZES,applyFontSize,updateCountHeadTop,editHist,draftHasData,migrateCaneloRecord,sbReady,syncStatusText,syncSectionHtml,mergeRemoteRows,syncReconcile,syncPushRecord,syncDeleteRecord,syncSignIn,syncSignOut,initSync,saveToHistory,stableStr,touchCfg,syncPushConfig,syncPullConfig,applyRemoteConfig,syncEmailFromUser,syncUserLabel,syncFetchProfile,applyProfileBranch,withTimeout,fechaLarga,hora12,applyRecipeSearch};

@@ -63,12 +63,35 @@
   .devrow .devqty[hidden]{display:none}
   .devrow .devqty input{margin-top:2px}
   .flv-grid{margin-top:8px}
-  .flv-row{display:grid;grid-template-columns:minmax(104px,1.3fr) 1fr 1fr 48px;gap:6px;align-items:center;padding:5px 0;border-bottom:1px solid #fafaf9}
-  .flv-name{font-size:calc(12.5px * var(--fs))}
+  .flv-row{display:grid;grid-template-columns:minmax(144px,2.1fr) .78fr .78fr 46px;gap:6px;align-items:center;padding:5px 0;border-bottom:1px solid #fafaf9}
+  .flv-name{font-size:calc(12.5px * var(--fs));overflow-wrap:break-word}
   .flv-name b{font-size:calc(13px * var(--fs))}
   .flv-row label{font-size:calc(11.5px * var(--fs));color:#7A5C33;display:block}
   .flv-row input{width:100%;padding:7px 5px;font-size:calc(14px * var(--fs));margin-top:1px}
   .flv-tot{font-weight:700;color:#8E1616;text-align:right;font-size:calc(13.5px * var(--fs))}
+  /* Animación de transición entre pasos del conteo: al cambiar de
+     paso (pestañas, botones Siguiente/Volver, confirmar) el contenido
+     entra con un fundido suave. Se reinicia quitando y poniendo la
+     clase (con reflow forzado) para que la animación se repita. */
+  @keyframes stepIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+  #view-count.step-anim{animation:stepIn .22s ease-out}
+  /* Resumen en pantalla: líneas etiqueta:valor por producto */
+  .resumen-lines{margin-top:6px}
+  .resumen-line{display:flex;justify-content:space-between;gap:8px;align-items:baseline;border-bottom:1px dashed #F0E2C8;padding:4px 0;font-size:calc(14px * var(--fs))}
+  .resumen-line:last-child{border-bottom:none}
+  .resumen-val{font-weight:700;color:#3A2A1A;white-space:nowrap}
+  .resumen-val b{color:#8E1616}
+  /* Paso 5 Confirmación: checklist de pasos terminados */
+  .chk-row{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px dashed #F0E2C8;font-size:calc(14px * var(--fs))}
+  .chk-row:last-child{border-bottom:none}
+  .chk{font-size:calc(18px * var(--fs));font-weight:700;width:24px;text-align:center;flex-shrink:0}
+  .chk.ok{color:#1E7A34}
+  .chk.no{color:#B0A090}
+  /* Advertencia de paso sin realizar */
+  .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px}
+  .modal{background:#FFFDF8;border-radius:14px;max-width:420px;width:100%;padding:18px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+  .modal h3{margin:0 0 8px;font-size:calc(17px * var(--fs));color:#8E1616}
+  .modal .btn{margin-top:10px}
   /* Pasos del conteo como píldoras (estilo C): la activa en rojo oscuro,
      las demás en crema. También lo usan las pestañas de Configuración. */
   .parttabs{display:flex;gap:6px;margin:10px 0}
@@ -86,6 +109,9 @@
      --count-head-top). Solo existe dentro de la vista de conteo. */
   #count-head{position:sticky;top:var(--count-head-top,122px);z-index:15;background:#FBF3E4;margin:0 -12px;padding:6px 12px 10px;border-bottom:1px solid #F0E2C8}
   #count-head h2{margin:0 0 8px}
+  .count-head-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}
+  #count-head .count-head-row h2{margin:0}
+  #count-head button.btn-discard-top{width:auto;margin:0;padding:7px 12px;font-size:calc(13px * var(--fs));white-space:nowrap;flex:none}
   #count-head .parttabs{margin:0 0 6px}
   #count-head p.muted{margin:0}
   /* Saltos rápidos por sección (estilo C): fila desplazable de píldoras
