@@ -20,7 +20,7 @@
   /* Pestañas superiores como píldoras (estilo C): la activa en rojo
      oscuro, las demás en crema. */
   nav{display:flex;gap:6px;padding:8px 10px;background:#fff;border-bottom:1px solid #F0E2C8}
-  nav button{flex:1;min-width:0;border:none;background:#F0E2C8;color:#9A7B4F;border-radius:20px;padding:9px 4px;font-size:calc(13.5px * var(--fs));font-weight:700;cursor:pointer}
+  nav button{flex:1;min-width:0;border:none;background:#F0E2C8;color:#9A7B4F;border-radius:20px;padding:9px 2px;font-size:calc(12px * var(--fs));font-weight:700;cursor:pointer;white-space:normal;line-height:1.15;overflow:hidden;text-overflow:ellipsis}
   nav button.on{background:#8E1616;color:#fff}
   main{max-width:860px;margin:0 auto;padding:14px 12px 120px}
   h2{font-size:calc(17px * var(--fs));margin:6px 0 10px}

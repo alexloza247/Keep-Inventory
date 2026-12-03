@@ -1802,12 +1802,11 @@ function renderSheet(){
     +'<button class="btn secondary" id="btn-pdf">📄 Compartir PDF</button>'
     +'<button class="btn secondary" id="btn-print">🖨️ Imprimir</button>'
     +'<div class="card"><p class="muted" style="margin:0"><b>'+esc(hdr.sucursal||"Sin sucursal")+'</b></p><p class="muted" style="margin:4px 0 0">'+esc(fechaLarga(hdr.fecha||""))+(hdr.hora?(' · '+esc(hora12(hdr.hora))):"")+(hdr.turno?(' · '+esc(hdr.turno)):"")+'</p>'+(hdr.hechoPor?('<p class="muted" style="margin:4px 0 0">Realizado por '+esc(hdr.hechoPor)+'</p>'):"")+'</div>'
+    +(!readonly?'<button class="btn primary" id="btn-save-history">💾 '+(editing?'Guardar cambios':'Guardar en historial')+'</button>':"")
     +'<div style="margin:10px 0 4px"><input type="search" id="resumen-search" placeholder="🔍 Buscar producto..." value="'+esc(ui.resumenSearch||"")+'" autocomplete="off" style="width:100%;padding:10px 12px;font-size:calc(15px * var(--fs));border:1px solid #EAD9B8;border-radius:10px;background:#fff;color:#3A2A1A"></div>'
     +'<p class="note" id="resumen-no-results" hidden>Sin resultados para esa búsqueda.</p>'
+    +'<div class="secchips" style="margin:8px 0">'+SECTIONS.map(s=>'<button class="secchip" data-resumen-jump="'+esc(s)+'">'+esc(s)+'</button>').join("")+'</div>'
     +resumenHtml(rec);
-  if(!readonly){
-    h+='<button class="btn primary" id="btn-save-history">💾 '+(editing?'Guardar cambios':'Guardar en historial')+'</button>';
-  }
   if(readonly) h+='<button class="btn ghost" id="btn-back-history">← Volver al historial</button>';
   else h+='<button class="btn ghost" id="btn-back-count">← Volver al conteo</button>';
   el.innerHTML=h;
@@ -1815,6 +1814,14 @@ function renderSheet(){
   const rsi=document.getElementById("resumen-search");
   if(rsi) rsi.addEventListener("input",()=>{ ui.resumenSearch=rsi.value; applyResumenSearch(); });
   applyResumenSearch();
+  el.querySelectorAll("[data-resumen-jump]").forEach(b=>b.addEventListener("click",()=>{
+    const sec=b.dataset.resumenJump;
+    const head=el.querySelector('h3.sec[data-resumen-sec="'+sec+'"]');
+    if(!head) return;
+    const top=document.getElementById("topbar");
+    const off=top?top.offsetHeight:0;
+    window.scrollTo({top:Math.max(0,head.offsetTop-off-8),behavior:"smooth"});
+  }));
   const sh=document.getElementById("btn-save-history");
   if(sh) sh.addEventListener("click",saveToHistory);
   document.getElementById("btn-excel").addEventListener("click",()=>exportExcel(currentRec()));
@@ -2055,8 +2062,17 @@ function renderHistory(){
   if(!S.history.length){
     h+='<div class="card"><p class="muted">Aún no hay inventarios guardados. Cuando termines un conteo, guárdalo desde la <b>Hoja final</b>.</p></div>';
   }
+  let lastMonthKey="";
   S.history.forEach(rec=>{
     const hdr=rec.header||{};
+    const mk=(hdr.fecha||"").slice(0,7);
+    if(mk!==lastMonthKey){
+      lastMonthKey=mk;
+      const mm=/^(\d{4})-(\d{2})$/.exec(mk);
+      const mLabel=mm?(MESES[parseInt(mm[2],10)-1].charAt(0).toUpperCase()+MESES[parseInt(mm[2],10)-1].slice(1)+" "+mm[1]):"Sin fecha";
+      const mCount=S.history.filter(r=>((r.header&&r.header.fecha)||"").slice(0,7)===mk).length;
+      h+='<h3 class="sec">'+esc(mLabel)+' · '+mCount+' inventario'+(mCount===1?"":"s")+'</h3>';
+    }
     const counted=PRODUCTS.filter(p=>invTotal(rec,p.id)!==0).length;
     const f1=fechaLarga(hdr.fecha);
     const h12=hora12(hdr.hora);
