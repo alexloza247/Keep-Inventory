@@ -2032,6 +2032,13 @@ function loadHtml2Pdf(){
 }
 async function exportPdf(rec){
   if(!rec){ toast("No hay inventario para exportar"); return; }
+  // APK: usar impresión nativa de Android (Guardar como PDF) — html2pdf sale en blanco en el WebView
+  if(hasCapPrintSheet()){
+    renderPrintSheet(rec);
+    toast("Abriendo impresión — elige \"Guardar como PDF\"");
+    printSheetNative();
+    return;
+  }
   toast("Generando PDF…");
   try{
     const html2pdf=await loadHtml2Pdf();
