@@ -1850,8 +1850,7 @@ function renderSheet(){
   const editing=!!(S.draft&&S.draft._editId);
   const hdr=rec.header||{};
   let h='<h2>Resumen'+(readonly?' · guardado':(editing?' · editando':""))+'</h2>'
-    +'<button class="btn primary" id="btn-pdf">📄 Compartir PDF</button>'
-    +'<button class="btn primary" id="btn-print">🖨️ Imprimir</button>'
+    +'<button class="btn primary" id="btn-print-share">🖨️ Imprimir / Compartir PDF</button>'
     +'<div class="card"><p class="muted" style="margin:0"><b>'+esc(hdr.sucursal||"Sin sucursal")+'</b></p><p class="muted" style="margin:4px 0 0">'+esc(fechaLarga(hdr.fecha||""))+(hdr.hora?(' · '+esc(hora12(hdr.hora))):"")+(hdr.turno?(' · '+esc(hdr.turno)):"")+'</p>'+(hdr.hechoPor?('<p class="muted" style="margin:4px 0 0">Realizado por '+esc(hdr.hechoPor)+'</p>'):"")+'</div>'
     +(!readonly?'<button class="btn primary" id="btn-save-history">💾 '+(editing?'Guardar cambios':'Guardar en historial')+'</button>':"")
     +(editing?'<button class="btn ghost" id="btn-cancel-edit">Cancelar edición</button>':"")
@@ -1885,10 +1884,13 @@ function renderSheet(){
       S.draft=null; save(); show("history"); toast("Edición cancelada");
     }
   });
-  document.getElementById("btn-pdf").addEventListener("click",()=>exportPdf(currentRec()));
-  document.getElementById("btn-print").addEventListener("click",()=>{
-    renderPrintSheet(currentRec());
-    printSheetNative();
+  document.getElementById("btn-print-share").addEventListener("click",()=>{
+    if(hasCapPrintSheet()){
+      renderPrintSheet(currentRec());
+      printSheetNative();
+    } else {
+      exportPdf(currentRec());
+    }
   });
   const bk=document.getElementById("btn-back-history");
   if(bk) bk.addEventListener("click",()=>{ui.histId=null;show("history");});
