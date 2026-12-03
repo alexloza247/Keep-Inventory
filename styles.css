@@ -1,4 +1,4 @@
-/* KeepInventory — estilos (extraído de index.html) */
+/* Keep Inventory — estilos (extraído de index.html) */
   *{box-sizing:border-box}
   /* Tamaño de letra (Configuración): --fs escala solo el texto en
      pantalla; cada font-size de la vista se multiplica por ella. El PDF
@@ -81,6 +81,9 @@
   .resumen-line:last-child{border-bottom:none}
   .resumen-val{font-weight:700;color:#3A2A1A;white-space:nowrap}
   .resumen-val b{color:#8E1616}
+  .resumen-line.hl{background:#FFF3E0;border:1px solid #F0D9B0;border-radius:8px;padding:6px 8px;margin:2px -4px;font-weight:700}
+  .resumen-line.hl .resumen-val{font-size:calc(16px * var(--fs))}
+  .resumen-line.hl .resumen-val b{color:#8E1616;font-size:calc(16px * var(--fs))}
   /* Paso 5 Confirmación: checklist de pasos terminados */
   .chk-row{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px dashed #F0E2C8;font-size:calc(14px * var(--fs))}
   .chk-row:last-child{border-bottom:none}
@@ -160,6 +163,9 @@
   .check input{width:20px;height:20px;accent-color:#8E1616}
   #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#3A2A1A;color:#fff;padding:10px 16px;border-radius:20px;font-size:calc(14px * var(--fs));opacity:0;pointer-events:none;transition:opacity .25s;z-index:50;max-width:92vw;text-align:center}
   #toast.show{opacity:1}
+  #step-overlay{position:fixed;left:0;right:0;top:180px;bottom:0;z-index:45;background:rgba(251,243,228,.94);display:flex;align-items:center;justify-content:center;padding:24px}
+  #step-overlay[hidden]{display:none}
+  .step-overlay-msg{font-size:calc(30px * var(--fs));font-weight:800;color:#8E1616;text-align:center;line-height:1.25;text-transform:capitalize;max-width:90vw}
   /* Bienvenida la primera vez: pide la sucursal y el turno una sola vez
      al abrir la app. El fondo oscurece lo demás, pero no bloquea: con
      "Más tarde" se cierra y ya no vuelve a salir. */

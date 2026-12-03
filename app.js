@@ -1,4 +1,4 @@
-/* KeepInventory — lógica de la app (extraído de index.html) */
+/* Keep Inventory — lógica de la app (extraído de index.html) */
 "use strict";
 /* ============ Datos de la hojita (Actualizado Junio 2025 Op) ============ */
 const SECTIONS=["CAJAS","TORTILLAS","INGREDIENTES","SALSAS","ADEREZOS","REFRESCOS","DESECHABLES"];
@@ -721,7 +721,7 @@ function defaultCfg(){
    parte de la configuración de productos: no se comparten con el texto
    QUESIHELPER-CONFIG:. */
 let S={cfg:defaultCfg(),history:[],draft:null,prefs:{sucursal:"",turno:"1 y 2",fontSize:"normal",hechoPor:""}};
-let ui={view:"count",part:1,histId:null,cfgTab:"general",cfgSearch:"",cfgRecipeSearch:""};
+let ui={view:"count",part:1,histId:null,cfgTab:"general",cfgSearch:"",cfgRecipeSearch:"",resumenSearch:""};
 function load(){
   try{
     const raw=localStorage.getItem(LS);
@@ -1341,7 +1341,7 @@ function partTabsHtml(on){
     +'<button data-part="2" class="'+(on===2?"on":"")+'">2 · Cocina</button>'
     +'<button data-part="3" class="'+(on===3?"on":"")+'">3 · Explosión</button>'
     +'<button data-part="4" class="'+(on===4?"on":"")+'">4 · Kardex</button>'
-    +'<button data-part="5" class="'+(on===5?"on":"")+'">5 · Confirmación</button>';
+    +'<button data-part="5" class="'+(on===5?"on":"")+'">5 · Final</button>';
 }
 /* Reinicia la animación de transición del contenido de Contar. Se llama
    solo al cambiar de paso (pestañas, botones Siguiente/Volver,
@@ -1354,11 +1354,29 @@ function stepAnim(){
 }
 /* Mensaje que acompaña la transición a cada paso del conteo. */
 function stepMsg(part){
-  return {1:"trasladando al cuarto frío",2:"trasladando a la cocina",3:"calculando explosión",4:"trasladando al kardex",5:"revisando la confirmación"}[part]||"";
+  return {1:"trasladando al cuarto frío",2:"trasladando a la cocina",3:"calculando explosión",4:"trasladando al kardex",5:"revisando final"}[part]||"";
+}
+function showStepOverlay(msg){
+  const ov=document.getElementById("step-overlay");
+  const m=document.getElementById("step-overlay-msg");
+  if(!ov||!m) return;
+  m.textContent=msg||"";
+  const head=document.getElementById("count-head");
+  if(head){ try{ const r=head.getBoundingClientRect(); ov.style.top=Math.max(0,Math.round(r.bottom))+"px"; }catch(e){} }
+  ov.hidden=false;
+  clearTimeout(showStepOverlay._t);
+  showStepOverlay._t=setTimeout(()=>{ ov.hidden=true; },950);
+}
+function stepTransition(part){
+  const msg=stepMsg(part);
+  if(!msg) return;
+  showStepOverlay(msg);
+  toast(msg);
 }
 function renderCount(){
   const el=document.getElementById("view-count");
   updateQuickNav();
+  if(S.draft){ S.draft._part=ui.part; }
   if(!S.draft){
     devOpen.clear();
     el.innerHTML='<h2>Nuevo inventario del día</h2>'
@@ -1391,7 +1409,7 @@ function renderCount(){
       S.draft.header.fecha=document.getElementById("h-fecha").value||isoDate(new Date());
       S.draft.header.hora=document.getElementById("h-hora").value||hhmm(new Date());
       ui.part=1; save(); renderCount(); stepAnim();
-      toast(stepMsg(1));
+      stepTransition(1);
     });
     updateThumb();
     return;
@@ -1406,12 +1424,12 @@ function renderCount(){
   const unconfigured=PRODUCTS.filter(p=>S.cfg[p.id].group==="nocontable"&&!bagTypesOf(S.cfg[p.id]).some(t=>num(t.size)>0)).length;
   let h='<div id="count-head"><div class="count-head-row"><h2>Conteo · '+partName+'</h2><button class="btn ghost btn-discard-top" id="btn-discard">Descartar borrador</button></div>'
     +'<div class="parttabs">'+partTabsHtml(part)+'</div>'
-    +'<p class="muted">'+esc(S.draft.header.sucursal||"Sin sucursal")+' · '+esc(S.draft.header.turno||"Sin turno")+' · '+esc(S.draft.header.fecha)+' '+esc(S.draft.header.hora)+(S.draft.header.hechoPor?' · por '+esc(S.draft.header.hechoPor):'')+' · <span id="count-progress"></span></p>'
+    +'<p class="muted">'+esc(S.draft.header.sucursal||"Sin sucursal")+' · '+esc(fechaLarga(S.draft.header.fecha))+(S.draft.header.hora?(' · '+esc(hora12(S.draft.header.hora))):"")+(S.draft.header.turno?(' · '+esc(S.draft.header.turno)):"")+(S.draft.header.hechoPor?' · por '+esc(S.draft.header.hechoPor):'')+' · <span id="count-progress"></span></p>'
     +'<div class="secchips">'+SECTIONS.map((s,i)=>'<button class="secchip" data-secjump="'+i+'">'+esc(s)+'</button>').join("")+'</div></div>'
     +(unconfigured?'<p class="hint">⚠️ '+unconfigured+' insumo(s) sin tamaño de envase — configúralos en Configuración para poder contar bolsas.</p>':"")
     +'<div id="count-list">';
   SECTIONS.forEach(sec=>{
-    h+='<h3 class="sec">'+sec+'</h3>';
+    h+='<h3 class="sec" data-resumen-sec="'+sec+'">'+sec+'</h3>';
     PRODUCTS.filter(p=>p.sec===sec).forEach(p=>{
       h+='<div class="prod" data-prod="'+p.id+'"><div class="prod-head"><span><b>'+esc(p.name)+'</b> <span class="um">'+esc(p.um)+'</span></span><span class="tot" data-tot="'+p.id+'">'+fmt(partTotal(S.draft,p.id,part))+' <small>'+esc(p.um)+'</small></span></div>'
         +countInputsHtml(p.id,part)+devRowHtml(p.id)+'</div>';
@@ -1423,15 +1441,15 @@ function renderCount(){
   h+='<button class="btn secondary" id="btn-view-sheet">Ver hoja (con lo que llevo)</button>';
   el.innerHTML=h;
   updateCountHeadTop();
-  el.querySelectorAll(".parttabs button").forEach(b=>b.addEventListener("click",()=>{const np=parseInt(b.dataset.part,10);if(np!==ui.part){ui.part=np;renderCount();stepAnim();toast(stepMsg(np));}}));
+  el.querySelectorAll(".parttabs button").forEach(b=>b.addEventListener("click",()=>{const np=parseInt(b.dataset.part,10);if(np!==ui.part){ui.part=np;renderCount();stepAnim();stepTransition(np);}}));
   el.querySelectorAll("[data-secjump]").forEach(b=>b.addEventListener("click",()=>{
     const st=sectionStops()[parseInt(b.dataset.secjump,10)];
     if(st) window.scrollTo({top:st.y,behavior:"smooth"});
   }));
   const nb=document.getElementById("btn-next-part");
-  if(nb) nb.addEventListener("click",()=>{ui.part=2;save();renderCount();stepAnim();toast(stepMsg(2));window.scrollTo(0,0);});
+  if(nb) nb.addEventListener("click",()=>{ui.part=2;save();renderCount();stepAnim();stepTransition(2);window.scrollTo(0,0);});
   const te=document.getElementById("btn-to-explosion");
-  if(te) te.addEventListener("click",()=>{ui.part=3;save();renderCount();stepAnim();toast(stepMsg(3));window.scrollTo(0,0);});
+  if(te) te.addEventListener("click",()=>{ui.part=3;save();renderCount();stepAnim();stepTransition(3);window.scrollTo(0,0);});
   document.getElementById("btn-view-sheet").addEventListener("click",()=>{save();show("sheet");});
   document.getElementById("btn-discard").addEventListener("click",()=>{
     if(confirm("¿Descartar el borrador de este conteo? Se pierde lo capturado.")){S.draft=null;save();renderCount();}
@@ -1502,12 +1520,12 @@ function renderExplosion(){
     +'<button class="btn secondary" id="btn-back-part2">← Volver a contar (Cocina)</button>';
   el.innerHTML=h;
   updateCountHeadTop();
-  el.querySelectorAll(".parttabs button").forEach(b=>b.addEventListener("click",()=>{const np=parseInt(b.dataset.part,10);if(np!==ui.part){ui.part=np;renderCount();stepAnim();toast(stepMsg(np));}}));
+  el.querySelectorAll(".parttabs button").forEach(b=>b.addEventListener("click",()=>{const np=parseInt(b.dataset.part,10);if(np!==ui.part){ui.part=np;renderCount();stepAnim();stepTransition(np);}}));
   document.getElementById("btn-confirm-explosion").addEventListener("click",()=>{
     S.draft.explosion={pasta:tot.pasta,queso:tot.queso,pepperoni:tot.pepperoni,confirmed:true};
-    save(); ui.part=4; renderCount(); stepAnim(); toast(stepMsg(4)); window.scrollTo(0,0);
+    save(); ui.part=4; renderCount(); stepAnim(); stepTransition(4); window.scrollTo(0,0);
   });
-  document.getElementById("btn-back-part2").addEventListener("click",()=>{ui.part=2;renderCount();stepAnim();toast(stepMsg(2));window.scrollTo(0,0);});
+  document.getElementById("btn-back-part2").addEventListener("click",()=>{ui.part=2;renderCount();stepAnim();stepTransition(2);window.scrollTo(0,0);});
   updateThumb();
 }
 
@@ -1524,12 +1542,12 @@ function renderKardex(){
   const rec=S.draft;
   let h='<div id="count-head"><h2>Confirmar Kardex</h2>'
     +'<div class="parttabs">'+partTabsHtml(4)+'</div>'
-    +'<p class="muted">'+esc(rec.header.sucursal||"Sin sucursal")+' · '+esc(rec.header.turno||"Sin turno")+' · '+esc(rec.header.fecha)+' '+esc(rec.header.hora)+(rec.header.hechoPor?' · por '+esc(rec.header.hechoPor):'')+'</p>'
+    +'<p class="muted">'+esc(rec.header.sucursal||"Sin sucursal")+' · '+esc(fechaLarga(rec.header.fecha))+(rec.header.hora?(' · '+esc(hora12(rec.header.hora))):"")+(rec.header.turno?(' · '+esc(rec.header.turno)):"")+(rec.header.hechoPor?' · por '+esc(rec.header.hechoPor):'')+'</p>'
     +'<div class="secchips">'+SECTIONS.map((s,i)=>'<button class="secchip" data-secjump="'+i+'">'+esc(s)+'</button>').join("")+'</div></div>'
     +'<p class="muted">Escribe el kardex de cada producto (lo que marca el sistema). El DIF se calcula solo: INV − KARDEX.</p>'
     +'<div id="kardex-list">';
   SECTIONS.forEach(sec=>{
-    h+='<h3 class="sec">'+sec+'</h3>';
+    h+='<h3 class="sec" data-resumen-sec="'+sec+'">'+sec+'</h3>';
     PRODUCTS.filter(p=>p.sec===sec).forEach(p=>{
       const k=num(rec.kardex&&rec.kardex[p.id]);
       h+='<div class="prod" data-prod="'+p.id+'"><div class="prod-head"><span><b>'+esc(p.name)+'</b> <span class="um">'+esc(p.um)+'</span></span><span class="tot">'+fmt(invTotal(rec,p.id))+' <small>'+esc(p.um)+'</small></span></div>'
@@ -1538,23 +1556,23 @@ function renderKardex(){
     });
   });
   h+='</div>'
-    +'<button class="btn primary" id="btn-to-confirm">Siguiente: Confirmación →</button>'
+    +'<button class="btn primary" id="btn-to-confirm">Siguiente: Final →</button>'
     +'<button class="btn secondary" id="btn-view-sheet-kardex">Ver hoja final →</button>'
     +'<button class="btn secondary" id="btn-back-explosion">← Volver a Explosión</button>';
   el.innerHTML=h;
   updateCountHeadTop();
-  el.querySelectorAll(".parttabs button").forEach(b=>b.addEventListener("click",()=>{const np=parseInt(b.dataset.part,10);if(np!==ui.part){ui.part=np;renderCount();stepAnim();toast(stepMsg(np));}}));
+  el.querySelectorAll(".parttabs button").forEach(b=>b.addEventListener("click",()=>{const np=parseInt(b.dataset.part,10);if(np!==ui.part){ui.part=np;renderCount();stepAnim();stepTransition(np);}}));
   el.querySelectorAll("[data-secjump]").forEach(b=>b.addEventListener("click",()=>{
     const st=sectionStops()[parseInt(b.dataset.secjump,10)];
     if(st) window.scrollTo({top:st.y,behavior:"smooth"});
   }));
-  document.getElementById("btn-to-confirm").addEventListener("click",()=>{save();ui.part=5;renderCount();stepAnim();toast(stepMsg(5));window.scrollTo(0,0);});
+  document.getElementById("btn-to-confirm").addEventListener("click",()=>{save();ui.part=5;renderCount();stepAnim();stepTransition(5);window.scrollTo(0,0);});
   document.getElementById("btn-view-sheet-kardex").addEventListener("click",()=>{save();show("sheet");});
-  document.getElementById("btn-back-explosion").addEventListener("click",()=>{ui.part=3;renderCount();stepAnim();toast(stepMsg(3));window.scrollTo(0,0);});
+  document.getElementById("btn-back-explosion").addEventListener("click",()=>{ui.part=3;renderCount();stepAnim();stepTransition(3);window.scrollTo(0,0);});
   updateThumb();
 }
 /* Pasos del checklist que aún no están terminados (para la advertencia
-   al salir de la Confirmación). Devuelve los nombres que faltan. */
+   al salir de Final). Devuelve los nombres que faltan. */
 function missingSteps(rec){
   const miss=[];
   if(countedInPart(rec,1)===0) miss.push("Cuarto frío");
@@ -1581,7 +1599,7 @@ function showStepWarning(miss,onContinue){
   document.getElementById("warn-back").addEventListener("click",()=>{ d.remove(); });
 }
 
-/* ============ Pantalla Confirmación (paso 5) ============
+/* ============ Pantalla Final (paso 5) ============
    Revisión final: checklist de los pasos terminados (con cuántos
    productos contados en cada parte) y corrección de fecha, hora y
    quién hizo el inventario, por si se llenaron mal al empezar. */
@@ -1594,7 +1612,7 @@ function renderConfirmacion(){
   const kardDone=PRODUCTS.some(p=>num(rec.kardex&&rec.kardex[p.id])!==0);
   const miss=missingSteps(rec);
   const chk=(ok)=>ok?'<span class="chk ok">✓</span>':'<span class="chk no">○</span>';
-  let h='<div id="count-head"><h2>Confirmación</h2>'
+  let h='<div id="count-head"><h2>Final</h2>'
     +'<div class="parttabs">'+partTabsHtml(5)+'</div>'
     +'<p class="muted">Revisa que todo esté terminado y corrige aquí la fecha, la hora y quién hizo el inventario si algo se llenó mal al empezar.</p></div>'
     +'<div class="card"><p class="muted"><b>Pasos terminados</b></p>'
@@ -1613,7 +1631,7 @@ function renderConfirmacion(){
     +'<button class="btn secondary" id="btn-back-kardex">← Volver a Kardex</button>';
   el.innerHTML=h;
   updateCountHeadTop();
-  el.querySelectorAll(".parttabs button").forEach(b=>b.addEventListener("click",()=>{const np=parseInt(b.dataset.part,10);if(np!==ui.part){ui.part=np;renderCount();stepAnim();toast(stepMsg(np));}}));
+  el.querySelectorAll(".parttabs button").forEach(b=>b.addEventListener("click",()=>{const np=parseInt(b.dataset.part,10);if(np!==ui.part){ui.part=np;renderCount();stepAnim();stepTransition(np);}}));
   document.getElementById("btn-save-confirm").addEventListener("click",()=>{
     S.draft.header.fecha=document.getElementById("c-fecha").value||isoDate(new Date());
     S.draft.header.hora=document.getElementById("c-hora").value||hhmm(new Date());
@@ -1627,7 +1645,7 @@ function renderConfirmacion(){
     const go=()=>{save();show("sheet");};
     if(miss.length) showStepWarning(miss,go); else go();
   });
-  document.getElementById("btn-back-kardex").addEventListener("click",()=>{ui.part=4;renderCount();stepAnim();toast(stepMsg(4));window.scrollTo(0,0);});
+  document.getElementById("btn-back-kardex").addEventListener("click",()=>{ui.part=4;renderCount();stepAnim();stepTransition(4);window.scrollTo(0,0);});
   updateThumb();
 }
 document.getElementById("view-count").addEventListener("input",e=>{
@@ -1683,7 +1701,7 @@ document.getElementById("view-count").addEventListener("change",e=>{
   }
 });
 /* Pasos del checklist que aún no están terminados (para la advertencia
-   al salir de la Confirmación). Devuelve los nombres que faltan. */
+   al salir de Final). Devuelve los nombres que faltan. */
 document.getElementById("view-count").addEventListener("input",e=>{
   const inp=e.target.closest("input[data-devqty]");
   if(!inp||!S.draft) return;
@@ -1699,17 +1717,17 @@ document.getElementById("view-count").addEventListener("input",e=>{
    lectura: el kardex se corrige en el paso 4 y la devolución/merma en
    el conteo. El PDF sigue siendo la hoja de papel (printSheetHtml). */
 function resumenHtml(rec){
-  const line=(label,val,strong)=>{
-    return '<div class="resumen-line"><span>'+esc(label)+'</span><span class="resumen-val">'+(strong?'<b>'+esc(val)+'</b>':esc(val))+'</span></div>';
+  const line=(label,val,hl,strong)=>{
+    return '<div class="resumen-line'+(hl?' hl':'')+'"><span>'+esc(label)+'</span><span class="resumen-val">'+((strong||hl)?'<b>'+esc(val)+'</b>':esc(val))+'</span></div>';
   };
   const dmOf=(pid)=>{ const v=rec.devmer&&rec.devmer[pid]!=null?rec.devmer[pid]:""; return v===""?"0":fmt(num(v)); };
   const kardOf=(pid)=>{ const k=num(rec.kardex&&rec.kardex[pid]); return k===0?"0":fmt(k); };
   let h="";
   SECTIONS.forEach(sec=>{
-    h+='<h3 class="sec">'+sec+'</h3>';
+    h+='<h3 class="sec" data-resumen-sec="'+sec+'">'+sec+'</h3>';
     PRODUCTS.filter(p=>p.sec===sec).forEach(p=>{
       const inv=invTotal(rec,p.id);
-      h+='<div class="prod resumen-prod" data-row="'+p.id+'"><div class="prod-head"><span><b>'+esc(p.name)+'</b> <span class="um">'+esc(p.um)+'</span></span></div><div class="resumen-lines">';
+      h+='<div class="prod resumen-prod" data-row="'+p.id+'" data-name="'+esc(p.name)+'"><div class="prod-head"><span><b>'+esc(p.name)+'</b> <span class="um">'+esc(p.um)+'</span></span></div><div class="resumen-lines">';
       if(sec==="CAJAS"){
         const vac=vaciasTotal(rec,p.id);
         const conTort=(p.id==="caja-familiar-qp"?cajasFamiliarTotal(rec):cajasChicaTotal(rec))-vac;
@@ -1728,13 +1746,40 @@ function resumenHtml(rec){
         if(exKey) h+=line("Explosión",fmt(num(explosionOf(rec)[exKey])));
       }
       h+=line("Devolución/Merma",dmOf(p.id));
-      h+=line("Inventario",fmt(inv));
-      h+=line("Kardex",kardOf(p.id));
-      h+=line("DIF",fmt(difOf(rec,p.id)),true);
+      h+=line("Inventario",fmt(inv),true);
+      h+=line("Kardex",kardOf(p.id),true);
+      h+=line("DIF",fmt(difOf(rec,p.id)),true,true);
       h+='</div></div>';
     });
   });
   return h;
+}
+function applyResumenSearch(){
+  const el=document.getElementById("view-sheet");
+  if(!el) return;
+  const q=normText(ui.resumenSearch||"");
+  const si=document.getElementById("resumen-search");
+  if(si&&si.value!==(ui.resumenSearch||"")) si.value=ui.resumenSearch||"";
+  let visible=0;
+  el.querySelectorAll(".resumen-prod").forEach(div=>{
+    const name=div.dataset.name||"";
+    const match=q===""||normText(name).includes(q);
+    div.hidden=!match;
+    if(match) visible++;
+  });
+  el.querySelectorAll('h3.sec[data-resumen-sec]').forEach(head=>{
+    const sec=head.dataset.resumenSec;
+    // find following prod blocks until next sec header - simple: check any visible prod in same section by PRODUCTS sec
+    const any=[...el.querySelectorAll(".resumen-prod")].some(d=>{
+      if(d.hidden) return false;
+      const pid=d.dataset.row;
+      const prod=PRODUCTS.find(x=>x.id===pid);
+      return prod&&prod.sec===sec;
+    });
+    head.hidden=q!==""&&!any;
+  });
+  const nr=document.getElementById("resumen-no-results");
+  if(nr) nr.hidden=!(q!==""&&visible===0);
 }
 function renderSheet(){
   const el=document.getElementById("view-sheet");
@@ -1748,10 +1793,12 @@ function renderSheet(){
   const editing=!!(S.draft&&S.draft._editId);
   const hdr=rec.header||{};
   let h='<h2>Resumen'+(readonly?' · guardado':(editing?' · editando':""))+'</h2>'
-    +'<button class="btn secondary" id="btn-share">📤 Compartir hoja</button>'
-    +'<button class="btn secondary" id="btn-copy">📋 Copiar hoja</button>'
-    +'<button class="btn secondary" id="btn-print">🖨️ Imprimir / PDF</button>'
-    +'<div class="card"><p class="muted"><b>'+esc(hdr.sucursal||"Sin sucursal")+'</b> · '+esc(hdr.turno||"")+' · '+esc(hdr.fecha||"")+' '+esc(hdr.hora||"")+(hdr.hechoPor?' · por '+esc(hdr.hechoPor):'')+'</p></div>'
+    +'<button class="btn secondary" id="btn-excel">📊 Exportar en Excel</button>'
+    +'<button class="btn secondary" id="btn-pdf">📄 Exportar PDF</button>'
+    +'<button class="btn secondary" id="btn-print">🖨️ Imprimir</button>'
+    +'<div class="card"><p class="muted" style="margin:0"><b>'+esc(hdr.sucursal||"Sin sucursal")+'</b></p><p class="muted" style="margin:4px 0 0">'+esc(fechaLarga(hdr.fecha||""))+(hdr.hora?(' · '+esc(hora12(hdr.hora))):"")+(hdr.turno?(' · '+esc(hdr.turno)):"")+'</p>'+(hdr.hechoPor?('<p class="muted" style="margin:4px 0 0">Realizado por '+esc(hdr.hechoPor)+'</p>'):"")+'</div>'
+    +'<div style="margin:10px 0 4px"><input type="search" id="resumen-search" placeholder="🔍 Buscar producto..." value="'+esc(ui.resumenSearch||"")+'" autocomplete="off" style="width:100%;padding:10px 12px;font-size:calc(15px * var(--fs));border:1px solid #EAD9B8;border-radius:10px;background:#fff;color:#3A2A1A"></div>'
+    +'<p class="note" id="resumen-no-results" hidden>Sin resultados para esa búsqueda.</p>'
     +resumenHtml(rec);
   if(!readonly){
     h+='<button class="btn primary" id="btn-save-history">💾 '+(editing?'Guardar cambios':'Guardar en historial')+'</button>';
@@ -1760,10 +1807,13 @@ function renderSheet(){
   else h+='<button class="btn ghost" id="btn-back-count">← Volver al conteo</button>';
   el.innerHTML=h;
   renderPrintSheet(rec);
+  const rsi=document.getElementById("resumen-search");
+  if(rsi) rsi.addEventListener("input",()=>{ ui.resumenSearch=rsi.value; applyResumenSearch(); });
+  applyResumenSearch();
   const sh=document.getElementById("btn-save-history");
   if(sh) sh.addEventListener("click",saveToHistory);
-  document.getElementById("btn-share").addEventListener("click",shareSheet);
-  document.getElementById("btn-copy").addEventListener("click",copySheet);
+  document.getElementById("btn-excel").addEventListener("click",()=>exportExcel(currentRec()));
+  document.getElementById("btn-pdf").addEventListener("click",()=>exportPdf(currentRec()));
   document.getElementById("btn-print").addEventListener("click",()=>{
     renderPrintSheet(currentRec());
     printSheetNative();
@@ -1855,6 +1905,84 @@ function saveToHistory(){
   show("history");
 }
 
+/* ============ Exportar Excel / PDF ============ */
+function saveFileBlob(blob,filename){
+  // Intenta plugin nativo BackupDownload si está disponible
+  try{
+    var C=window.Capacitor;
+    if(C&&C.Plugins&&C.Plugins.BackupDownload&&C.Plugins.BackupDownload.save){
+      var fr=new FileReader();
+      fr.onload=function(){
+        var b64=String(fr.result).split(",")[1]||"";
+        C.Plugins.BackupDownload.save({filename:filename,data:b64,mime:blob.type||"application/octet-stream",base64:true,folder:"Keep Inventory"}).then(()=>toast("Archivo guardado")).catch(()=>{ downloadBlobFallback(blob,filename); });
+      };
+      fr.readAsDataURL(blob);
+      return;
+    }
+  }catch(e){}
+  downloadBlobFallback(blob,filename);
+}
+function downloadBlobFallback(blob,filename){
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");
+  a.href=url; a.download=filename; document.body.appendChild(a); a.click();
+  setTimeout(()=>{ try{URL.revokeObjectURL(url);}catch(e){} a.remove(); },500);
+  toast("Archivo descargado");
+}
+function exportExcel(rec){
+  if(!rec){ toast("No hay inventario para exportar"); return; }
+  const hdr=rec.header||{};
+  const escX=(s)=>String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+  const sheetHtml=printSheetHtml(rec);
+  const html='<html xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"><style>'
+    +'table{border-collapse:collapse}td,th{border:1px solid #000;padding:3px 5px;font-family:Arial,sans-serif;font-size:11pt}'
+    +'.band th{background:#d9d9d9;font-weight:bold;text-align:center}'
+    +'.num{text-align:right}.pn{text-align:left}.um{text-align:center}'
+    +'.psheet{border:2px solid #000;padding:6px}'
+    +'</style></head><body>'
+    +'<h2>Keep Inventory — Inventario del día</h2>'
+    +'<p>Sucursal: '+escX(hdr.sucursal||"")+' | Turno: '+escX(hdr.turno||"")+' | Fecha: '+escX(hdr.fecha||"")+' '+escX(hdr.hora||"")+(hdr.hechoPor?(' | Hecho por: '+escX(hdr.hechoPor)):'')+'</p>'
+    +sheetHtml
+    +'</body></html>';
+  const blob=new Blob([html],{type:"application/vnd.ms-excel;charset=utf-8"});
+  const fecha=(hdr.fecha||"inventario").replace(/[^0-9-]/g,"")||"inventario";
+  saveFileBlob(blob,"keep-inventory-"+fecha+".xls");
+}
+function loadHtml2Pdf(){
+  return new Promise((resolve,reject)=>{
+    if(window.html2pdf) return resolve(window.html2pdf);
+    const s=document.createElement("script");
+    s.src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js";
+    s.onload=()=>resolve(window.html2pdf);
+    s.onerror=()=>reject(new Error("no cdn"));
+    document.head.appendChild(s);
+  });
+}
+async function exportPdf(rec){
+  if(!rec){ toast("No hay inventario para exportar"); return; }
+  toast("Generando PDF…");
+  try{
+    const html2pdf=await loadHtml2Pdf();
+    if(!html2pdf) throw new Error("html2pdf no disponible");
+    renderPrintSheet(rec);
+    const src=document.getElementById("printSheet");
+    const wrap=document.createElement("div");
+    wrap.style.cssText="position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#000;font-family:Arial,sans-serif;padding:12px";
+    wrap.innerHTML=src?src.innerHTML:"";
+    document.body.appendChild(wrap);
+    const hdr=rec.header||{};
+    const fecha=(hdr.fecha||"inventario").replace(/[^0-9-]/g,"")||"inventario";
+    const opt={margin:8,filename:"keep-inventory-"+fecha+".pdf",image:{type:"jpeg",quality:0.92},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:"mm",format:"letter",orientation:"portrait"}};
+    const blob=await html2pdf().set(opt).from(wrap).outputPdf("blob");
+    wrap.remove();
+    saveFileBlob(blob,"keep-inventory-"+fecha+".pdf");
+  }catch(e){
+    console.warn("exportPdf",e);
+    toast("No se pudo generar el PDF, abriendo impresión");
+    renderPrintSheet(currentRec());
+    printSheetNative();
+  }
+}
 /* ============ Compartir / copiar ============ */
 function sheetText(rec){
   if(!rec) return "";
@@ -1908,19 +2036,6 @@ function fallbackCopy(t,done){
   ta.value=t; document.body.appendChild(ta); ta.select();
   try{document.execCommand("copy");done();}catch(e){toast("No se pudo copiar");}
   ta.remove();
-}
-function shareSheet(){
-  const rec=currentRec(); if(!rec) return;
-  const t=sheetText(rec);
-  if(navigator.share){
-    navigator.share({title:"Inventario del día",text:t}).catch(()=>{});
-  } else {
-    copyText(t,"Copiado — pégalo en WhatsApp");
-  }
-}
-function copySheet(){
-  const rec=currentRec(); if(!rec) return;
-  copyText(sheetText(rec),"Hoja copiada");
 }
 
 /* ============ Vista Historial ============ */
@@ -1980,7 +2095,7 @@ function shareCfg(){
   const ta=document.getElementById("cfg-export-text");
   if(ta) ta.value=t;
   if(navigator.share){
-    navigator.share({title:"Configuración KeepInventory",text:t}).catch(()=>{});
+    navigator.share({title:"Configuración Keep Inventory",text:t}).catch(()=>{});
   } else {
     copyText(t,"Configuración copiada — pégala en WhatsApp");
   }
@@ -2054,7 +2169,7 @@ function importCfg(){
   if(!ta) return;
   const raw=ta.value.trim();
   if(raw.indexOf(CFG_PREFIX)!==0){
-    say("Ese texto no es una configuración de KeepInventory. Pega el texto completo que empieza con "+CFG_PREFIX);
+    say("Ese texto no es una configuración de Keep Inventory. Pega el texto completo que empieza con "+CFG_PREFIX);
     return;
   }
   let parsed;
@@ -2919,10 +3034,35 @@ async function initSync(){
 }
 window.addEventListener("online",()=>{ if(syncUser) syncReconcile(); });
 
+function showDraftResume(){
+  if(!S.draft||!draftHasData(S.draft)||S.draft._editId) return;
+  const old=document.getElementById("draft-resume");
+  if(old) old.remove();
+  const hdr=S.draft.header||{};
+  const fecha=fechaLarga(hdr.fecha||"");
+  const hora=hora12(hdr.hora||"");
+  const info=(fecha||"")+(hora?(" · "+hora):"")+(hdr.sucursal?(" · "+hdr.sucursal):"")+(hdr.hechoPor?(" · por "+hdr.hechoPor):"");
+  const partNames={1:"Cuarto frío",2:"Cocina",3:"Explosión",4:"Kardex",5:"Final"};
+  const partName=partNames[S.draft._part||ui.part]||"";
+  const d=document.createElement("div");
+  d.id="draft-resume";
+  d.className="modal-bg";
+  d.innerHTML='<div class="modal"><h3>Borrador guardado</h3><p class="muted">Quedó guardado un borrador del inventario de <b>'+esc(info)+'</b>'+(partName?(' (paso: '+esc(partName)+')'):'')+'.</p><p class="muted">¿Quieres reanudarlo o descartarlo?</p><button class="btn primary" id="draft-resume-btn">Reanudar</button><button class="btn secondary" id="draft-discard-btn">Descartar borrador</button></div>';
+  document.body.appendChild(d);
+  document.getElementById("draft-resume-btn").addEventListener("click",()=>{
+    ui.part=S.draft._part||1;
+    d.remove();
+    show("count");
+  });
+  document.getElementById("draft-discard-btn").addEventListener("click",()=>{
+    S.draft=null; save(); d.remove(); show("count");
+  });
+}
 /* ============ Inicio ============ */
 load();
 applyFontSize();
 show("count");
+showDraftResume();
 document.getElementById("btn-gate-login").addEventListener("click",gateSignIn);
 document.getElementById("btn-gate-eye").addEventListener("click",()=>{
   const pi=document.getElementById("gate-pass");
@@ -2937,4 +3077,4 @@ document.getElementById("btn-gate-eye").addEventListener("click",()=>{
   });
 });
 initSync();
-window.QH={get S(){return S;},scrollPos,PRODUCTS,SECTIONS,FLAVORS,RECIPES,DEFAULT_RECIPES,EXPLOSION_PRODUCTS,partTotal,invTotal,difOf,fmt,defaultCfg,sheetText,show,renderCount,renderSheet,renderHistory,renderConfig,flavorTotal,flavorPartTotal,flavorCellValue,tortillaPerBox,boxesPartTotal,partHasFlavors,bagTypesOf,boxesFlavorPart,partialFlavorPart,partialsOfTypePart,vaciasPart,vaciasTotal,printSheetHtml,renderPrintSheet,exportCfgText,importCfg,shareCfg,cleanCfg,cleanRecipes,recipesOf,explosionTotals,explosionOf,explosionBreakdown,sectionStops,nearestStop,updateThumb,maxScroll,b64encode,b64decode,compatCfg,compatDraftCanelo,normText,applyCfgSearch,hasCapPrintSheet,printSheetNative,FONT_SIZES,applyFontSize,updateCountHeadTop,editHist,draftHasData,migrateCaneloRecord,sbReady,syncStatusText,syncSectionHtml,mergeRemoteRows,syncReconcile,syncPushRecord,syncDeleteRecord,syncSignIn,syncSignOut,initSync,saveToHistory,stableStr,touchCfg,syncPushConfig,syncPullConfig,applyRemoteConfig,syncEmailFromUser,syncUserLabel,syncFetchProfile,applyProfileBranch,withTimeout,fechaLarga,hora12,applyRecipeSearch};
+window.QH={get S(){return S;},scrollPos,PRODUCTS,SECTIONS,FLAVORS,RECIPES,DEFAULT_RECIPES,EXPLOSION_PRODUCTS,partTotal,invTotal,difOf,fmt,defaultCfg,sheetText,show,renderCount,renderSheet,renderHistory,renderConfig,flavorTotal,flavorPartTotal,flavorCellValue,tortillaPerBox,boxesPartTotal,partHasFlavors,bagTypesOf,boxesFlavorPart,partialFlavorPart,partialsOfTypePart,vaciasPart,vaciasTotal,printSheetHtml,renderPrintSheet,exportCfgText,importCfg,shareCfg,cleanCfg,cleanRecipes,recipesOf,explosionTotals,explosionOf,explosionBreakdown,sectionStops,nearestStop,updateThumb,maxScroll,b64encode,b64decode,compatCfg,compatDraftCanelo,normText,applyCfgSearch,hasCapPrintSheet,printSheetNative,FONT_SIZES,applyFontSize,updateCountHeadTop,editHist,draftHasData,migrateCaneloRecord,sbReady,syncStatusText,syncSectionHtml,mergeRemoteRows,syncReconcile,syncPushRecord,syncDeleteRecord,syncSignIn,syncSignOut,initSync,saveToHistory,stableStr,touchCfg,syncPushConfig,syncPullConfig,applyRemoteConfig,syncEmailFromUser,syncUserLabel,syncFetchProfile,applyProfileBranch,withTimeout,fechaLarga,hora12,applyRecipeSearch,applyResumenSearch,exportExcel,exportPdf,showStepOverlay,stepTransition,showDraftResume};
