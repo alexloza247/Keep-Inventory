@@ -2040,7 +2040,7 @@ async function exportPdf(rec){
     const src=document.getElementById("printSheet");
     const wrap=document.createElement("div");
     wrap.className="pdf-wrap";
-    wrap.style.cssText="position:absolute;left:0;top:0;width:794px;background:#fff;color:#000;font-family:Arial,sans-serif;padding:12px;z-index:-1;opacity:1;display:block!important";
+    wrap.style.cssText="position:fixed;left:0;top:0;width:794px;background:#fff;color:#000;font-family:Arial,sans-serif;padding:12px;z-index:9999;opacity:1;display:block!important;overflow:visible";
     const styleEl=document.createElement("style");
     styleEl.textContent=".pdf-wrap{display:block!important;font-family:Arial,Helvetica,sans-serif;color:#000;font-size:9.8pt;line-height:1.2} .pdf-wrap .psheet{border:2px solid #000;padding:4.7pt 6.8pt} .pdf-wrap table.phead{width:100%;border-collapse:collapse;margin-bottom:2.3pt} .pdf-wrap table.phead td{border:1px solid #000;padding:3pt 6pt;font-size:9.8pt;line-height:1.2;vertical-align:middle} .pdf-wrap table.ptable{width:100%;border-collapse:collapse;margin:0 0 2.3pt;table-layout:fixed} .pdf-wrap table.ptable th,.pdf-wrap table.ptable td{border:1px solid #000;padding:1.2pt 3.4pt;font-size:8.1pt;line-height:1.12} .pdf-wrap table.ptable th{text-align:center;font-weight:700} .pdf-wrap table.ptable td.pp{padding:2pt 0.6pt;font-size:6.4pt} .pdf-wrap table.ptable td.pp .ppf{display:flex;justify-content:space-between} .pdf-wrap table.ptable td.pn{text-align:left} .pdf-wrap table.ptable td.um{text-align:center;font-size:7.7pt} .pdf-wrap table.ptable td.num{text-align:right;white-space:nowrap} .pdf-wrap table.ptable tr.band th{background:#d9d9d9} .pdf-wrap table.ppair{width:100%;border-collapse:collapse;margin:0 0 2.3pt;table-layout:fixed} .pdf-wrap table.psigns{width:100%;border-collapse:collapse;margin-top:20mm} .pdf-wrap table.psigns td{border:none;text-align:center;font-size:8.5pt;padding:0 10pt} .pdf-wrap table.psigns .ln{border-top:1px solid #000}";
     document.head.appendChild(styleEl);
@@ -2052,7 +2052,7 @@ async function exportPdf(rec){
     const fechaFmt=fechaParts.length===3?fechaParts[2]+"-"+fechaParts[1]+"-"+fechaParts[0]:(fechaRaw||"inventario");
     const sucursalName=(hdr.sucursal||"Inventario").replace(/[^A-Za-z0-9\u00C0-\u017F -]/g,"").trim()||"Inventario";
     const fname=sucursalName+"_"+fechaFmt+".pdf";
-    const opt={margin:8,filename:fname,image:{type:"jpeg",quality:0.92},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:"mm",format:"letter",orientation:"portrait"}};
+    const opt={margin:8,filename:fname,image:{type:"jpeg",quality:0.92},html2canvas:{scale:2,useCORS:true,windowWidth:794,scrollY:0},jsPDF:{unit:"mm",format:"letter",orientation:"portrait"}};
     const blob=await html2pdf().set(opt).from(wrap).outputPdf("blob");
     wrap.remove(); styleEl.remove();
     // APK (Capacitor): compartir con el menú nativo de Android
