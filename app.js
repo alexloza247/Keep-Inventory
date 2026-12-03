@@ -2039,7 +2039,10 @@ async function exportPdf(rec){
     renderPrintSheet(rec);
     const src=document.getElementById("printSheet");
     const wrap=document.createElement("div");
-    wrap.style.cssText="position:fixed;left:-10000px;top:0;width:794px;background:#fff;color:#000;font-family:Arial,sans-serif;padding:12px";
+    wrap.style.cssText="position:absolute;left:0;top:0;width:794px;background:#fff;color:#000;font-family:Arial,sans-serif;padding:12px;z-index:-1;opacity:1";
+    const styleEl=document.createElement("style");
+    styleEl.textContent="#printSheet{display:block!important;font-family:Arial,Helvetica,sans-serif;color:#000;font-size:9.8pt;line-height:1.2} #printSheet .psheet{border:2px solid #000;padding:4.7pt 6.8pt} #printSheet table.phead{width:100%;border-collapse:collapse;margin-bottom:2.3pt} #printSheet table.phead td{border:1px solid #000;padding:3pt 6pt;font-size:9.8pt;line-height:1.2;vertical-align:middle} #printSheet table.ptable{width:100%;border-collapse:collapse;margin:0 0 2.3pt;table-layout:fixed} #printSheet table.ptable th,#printSheet table.ptable td{border:1px solid #000;padding:1.2pt 3.4pt;font-size:8.1pt;line-height:1.12} #printSheet table.ptable th{text-align:center;font-weight:700} #printSheet table.ptable td.pp{padding:2pt 0.6pt;font-size:6.4pt} #printSheet table.ptable td.pp .ppf{display:flex;justify-content:space-between} #printSheet table.ptable td.pn{text-align:left} #printSheet table.ptable td.um{text-align:center;font-size:7.7pt} #printSheet table.ptable td.num{text-align:right;white-space:nowrap} #printSheet table.ptable tr.band th{background:#d9d9d9} #printSheet table.ppair{width:100%;border-collapse:collapse;margin:0 0 2.3pt;table-layout:fixed} #printSheet table.psigns{width:100%;border-collapse:collapse;margin-top:20mm} #printSheet table.psigns td{border:none;text-align:center;font-size:8.5pt;padding:0 10pt} #printSheet table.psigns .ln{border-top:1px solid #000}";
+    document.head.appendChild(styleEl);
     wrap.innerHTML=src?src.innerHTML:"";
     document.body.appendChild(wrap);
     const hdr=rec.header||{};
@@ -2050,7 +2053,7 @@ async function exportPdf(rec){
     const fname=sucursalName+"_"+fechaFmt+".pdf";
     const opt={margin:8,filename:fname,image:{type:"jpeg",quality:0.92},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:"mm",format:"letter",orientation:"portrait"}};
     const blob=await html2pdf().set(opt).from(wrap).outputPdf("blob");
-    wrap.remove();
+    wrap.remove(); styleEl.remove();
     // APK (Capacitor): compartir con el menú nativo de Android
     if(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.BackupDownload && window.Capacitor.Plugins.BackupDownload.shareFile){
       try{
