@@ -1,6 +1,8 @@
 package com.alejandro.backupdownload;
 
 import android.content.ContentResolver;
+import android.content.Intent;
+import androidx.core.content.FileProvider;
 import android.content.ContentValues;
 import android.database.Cursor;
 import android.net.Uri;
@@ -82,6 +84,34 @@ public class BackupDownloadPlugin extends Plugin {
             call.resolve(ret);
         } catch (Exception e) {
             call.reject("No se pudo guardar en Descargas: " + e.getMessage());
+        }
+    }
+
+
+    @PluginMethod
+    public void shareFile(PluginCall call) {
+        String filename = call.getString("filename", "keep-inventory.pdf");
+        String data = call.getString("data");
+        if (data == null) { call.reject("Falta el contenido"); return; }
+        String mime = call.getString("mime", "application/pdf");
+        boolean base64 = Boolean.TRUE.equals(call.getBoolean("base64", false));
+        try {
+            byte[] bytes = base64 ? Base64.decode(data, Base64.DEFAULT) : data.getBytes(StandardCharsets.UTF_8);
+            File dir = new File(getContext().getCacheDir(), "shared");
+            if (!dir.exists() && !dir.mkdirs()) { call.reject("No se pudo crear carpeta"); return; }
+            File file = new File(dir, filename);
+            FileOutputStream fos = new FileOutputStream(file, false);
+            try { fos.write(bytes); } finally { fos.close(); }
+            Uri uri = FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", file);
+            Intent intent = new Intent(Intent.ACTION_SEND);
+            intent.setType(mime);
+            intent.putExtra(Intent.EXTRA_STREAM, uri);
+            intent.putExtra(Intent.EXTRA_SUBJECT, "Keep Inventory");
+            intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            getActivity().startActivity(Intent.createChooser(intent, "Compartir PDF"));
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("No se pudo compartir: " + e.getMessage());
         }
     }
 

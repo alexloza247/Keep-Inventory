@@ -2043,21 +2043,36 @@ async function exportPdf(rec){
     wrap.innerHTML=src?src.innerHTML:"";
     document.body.appendChild(wrap);
     const hdr=rec.header||{};
-    const fecha=(hdr.fecha||"inventario").replace(/[^0-9-]/g,"")||"inventario";
-    const opt={margin:8,filename:"keep-inventory-"+fecha+".pdf",image:{type:"jpeg",quality:0.92},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:"mm",format:"letter",orientation:"portrait"}};
+    const fechaRaw=(hdr.fecha||"").replace(/[^0-9-]/g,"");
+    const fechaParts=fechaRaw.split("-");
+    const fechaFmt=fechaParts.length===3?fechaParts[2]+"-"+fechaParts[1]+"-"+fechaParts[0]:(fechaRaw||"inventario");
+    const sucursalName=(hdr.sucursal||"Inventario").replace(/[^A-Za-z0-9\u00C0-\u017F -]/g,"").trim()||"Inventario";
+    const fname=sucursalName+"_"+fechaFmt+".pdf";
+    const opt={margin:8,filename:fname,image:{type:"jpeg",quality:0.92},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:"mm",format:"letter",orientation:"portrait"}};
     const blob=await html2pdf().set(opt).from(wrap).outputPdf("blob");
     wrap.remove();
-    const fname="keep-inventory-"+fecha+".pdf";
+    // APK (Capacitor): compartir con el menú nativo de Android
+    if(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.BackupDownload && window.Capacitor.Plugins.BackupDownload.shareFile){
+      try{
+        const buf=await blob.arrayBuffer();
+        const bytes=new Uint8Array(buf);
+        let bin=""; for(let i=0;i<bytes.length;i+=8192){ bin+=String.fromCharCode.apply(null, bytes.subarray(i,i+8192)); }
+        const b64=btoa(bin);
+        await window.Capacitor.Plugins.BackupDownload.shareFile({filename:fname, data:b64, mime:"application/pdf", base64:true});
+        toast("PDF compartido"); return;
+      }catch(e){ console.warn("native share",e); toast("No se pudo compartir ("+(e.message||e)+") — se descargó el PDF"); }
+    }
     const file=new File([blob],fname,{type:"application/pdf"});
     if(navigator.share){
-      try{ await navigator.share({files:[file],title:"Keep Inventory",text:"Inventario del día"}); toast("PDF compartido"); return; }
-      catch(e){ if(e&&e.name==="AbortError") return; console.warn("share pdf",e); }
+      try{ await navigator.share({files:[file]}); toast("PDF compartido"); return; }
+      catch(e){ if(e&&e.name==="AbortError") return; console.warn("share pdf",e); toast("No se pudo compartir ("+(e.message||e.name)+") — se descargó el PDF"); }
+    } else {
+      toast("Tu navegador no tiene menú para compartir — se descargó el PDF");
     }
     saveFileBlob(blob,fname);
-    toast("PDF listo — tu navegador no mostró el menú para compartir, se descargó el archivo");
   }catch(e){
     console.warn("exportPdf",e);
-    toast("No se pudo generar el PDF, abriendo impresión");
+    toast("Error al generar PDF: "+(e.message||e));
     renderPrintSheet(currentRec());
     printSheetNative();
   }
