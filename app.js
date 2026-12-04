@@ -2865,6 +2865,13 @@ async function syncPushRecord(rec){
   const displayName=hechoPor||name||"";
   if(!rec._by && displayName) rec._by=displayName;
   try{
+    // Guardar totales calculados para que See Inventory no recalcule
+    try{
+      rec._totals={};
+      PRODUCTS.forEach(pr=>{
+        rec._totals[pr.id]={inv:invTotal(rec,pr.id),dif:difOf(rec,pr.id),cf:partTotal(rec,pr.id,1),cocina:partTotal(rec,pr.id,2),kardex:num(rec.kardex&&rec.kardex[pr.id]),devmer:num(rec.devmer&&rec.devmer[pr.id])};
+      });
+    }catch(e){}
     const {error}=await sb().from("inventories").upsert({
       id:rec.id,
       branch:branch,
