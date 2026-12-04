@@ -1468,7 +1468,7 @@ function renderCount(){
   if(nb) nb.addEventListener("click",()=>{ui.part=2;save();renderCount();stepAnim();stepTransition(2);window.scrollTo(0,0);});
   const te=document.getElementById("btn-to-explosion");
   if(te) te.addEventListener("click",()=>{ui.part=3;save();renderCount();stepAnim();stepTransition(3);window.scrollTo(0,0);});
-  document.getElementById("btn-view-sheet").addEventListener("click",()=>{save();show("sheet");});
+  document.getElementById("btn-view-sheet").addEventListener("click",()=>{ui.histId=null;save();show("sheet");});
   document.getElementById("btn-discard").addEventListener("click",()=>{
     showConfirmModal("Descartar borrador","¿Descartar el borrador de este conteo? Se pierde lo capturado.",()=>{S.draft=null;save();renderCount();});
   });
@@ -1588,7 +1588,7 @@ function renderKardex(){
     if(st) window.scrollTo({top:st.y,behavior:"smooth"});
   }));
   document.getElementById("btn-to-confirm").addEventListener("click",()=>{save();ui.part=5;renderCount();stepAnim();stepTransition(5);window.scrollTo(0,0);});
-  document.getElementById("btn-view-sheet-kardex").addEventListener("click",()=>{save();show("sheet");});
+  document.getElementById("btn-view-sheet-kardex").addEventListener("click",()=>{ui.histId=null;save();show("sheet");});
   document.getElementById("btn-back-explosion").addEventListener("click",()=>{ui.part=3;renderCount();stepAnim();stepTransition(3);window.scrollTo(0,0);});
   bindDiscard();
   updateThumb();
@@ -1679,7 +1679,7 @@ function renderConfirmacion(){
     });
   });
   document.getElementById("btn-view-sheet-confirm").addEventListener("click",()=>{
-    const go=()=>{save();show("sheet");};
+    const go=()=>{ui.histId=null;save();show("sheet");};
     if(miss.length) showStepWarning(miss,go); else go();
   });
   document.getElementById("btn-back-kardex").addEventListener("click",()=>{ui.part=4;renderCount();stepAnim();stepTransition(4);window.scrollTo(0,0);});
@@ -3121,6 +3121,18 @@ async function syncSignOut(){
   syncUser=null; syncBusy=false; syncUnsubscribe();
   syncProfile=null; saveSyncProfile();
   syncStatus="off";
+  // Limpiar datos del usuario anterior para que no se mezclen con el nuevo
+  try{
+    S.history=[]; S.draft=null; S.cfg=defaultCfg(); S.cfgTs=0;
+    S.prefs={sucursal:"",turno:"Matutino",hechoPor:""};
+    ui.histId=null; ui.view="count"; ui.part=0;
+    localStorage.removeItem("quesihelper.history");
+    localStorage.removeItem("quesihelper.draft");
+    localStorage.removeItem("quesihelper.cfg");
+    localStorage.removeItem("quesihelper.cfgTs");
+    localStorage.removeItem("quesihelper.prefs");
+    save();
+  }catch(e){}
   toast("Sesión cerrada");
   renderConfig();
   showLoginGate();
