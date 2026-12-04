@@ -2875,6 +2875,24 @@ async function syncPushRecord(rec){
       updated_at:new Date(num(rec.savedAt)||Date.now()).toISOString()
     },{onConflict:"id"});
     if(error) throw error;
+    // Generar PDF y subirlo a Storage para que See Inventory lo muestre igual
+    try{
+      if(typeof html2pdf!=="undefined"){
+        const wrap=document.createElement("div");
+        wrap.id="pdf-wrap";
+        wrap.innerHTML=printSheetHtml(rec);
+        wrap.style.cssText="position:fixed;left:-9999px;top:0;width:794px;background:#fff";
+        document.body.appendChild(wrap);
+        const pdfBlob=await html2pdf().set({margin:8,filename:"tmp.pdf",image:{type:"jpeg",quality:0.98},html2canvas:{scale:2,useCORS:true},jsPDF:{unit:"mm",format:"letter",orientation:"portrait"}}).from(wrap).outputPdf("blob");
+        document.body.removeChild(wrap);
+        const pdfPath=branch+"/"+(rec.header&&rec.header.fecha||"sin-fecha")+"_"+rec.id+".pdf";
+        const {error:upErr}=await sb().storage.from("inventory-pdfs").upload(pdfPath,pdfBlob,{contentType:"application/pdf",upsert:true});
+        if(!upErr){
+          const {data:pub}=sb().storage.from("inventory-pdfs").getPublicUrl(pdfPath);
+          await sb().from("inventories").update({pdf_url:pub.publicUrl}).eq("id",rec.id);
+        }
+      }
+    }catch(e){ console.warn("pdf upload",e); }
     syncStatus="online"; renderSyncStatus();
     return true;
   }catch(e){
