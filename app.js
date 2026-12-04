@@ -2861,13 +2861,15 @@ async function syncPushRecord(rec){
   const branch=syncBranch()||((rec.header&&rec.header.sucursal)||"");
   if(!branch) return false;
   const name=syncName();
-  if(!rec._by && name) rec._by=name;
+  const hechoPor=(rec.header&&rec.header.hechoPor)||"";
+  const displayName=hechoPor||name||"";
+  if(!rec._by && displayName) rec._by=displayName;
   try{
     const {error}=await sb().from("inventories").upsert({
       id:rec.id,
       branch:branch,
       user_id:syncUser.id,
-      user_name:name||null,
+      user_name:displayName||null,
       fecha:(rec.header&&rec.header.fecha)||null,
       data:rec,
       updated_at:new Date(num(rec.savedAt)||Date.now()).toISOString()
