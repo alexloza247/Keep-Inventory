@@ -106,7 +106,7 @@ const EXPLOSION_PRODUCTS={queso:"queso","pasta-pizza":"pasta",pepperoni:"peppero
    (actualizada 2026-11-16 con lo que exportó desde el APK: tipos de
    bolsa de los tres aderezos):
    al abrir la app por primera vez ya vienen sus grupos, cantidades
-   por paquete (las dos de tortillas), tipos de bolsa, envases y
+   por paquete (las dos de tortillas), tipos de paquete, envases y
    recipientes. Todo se puede cambiar en Configuración, y
    "Restablecer valores iniciales" vuelve a estos valores. */
 const TORTILLA_PER_BOX_PLAIN={"tortilla-familiar":3,"tortilla-chica":2,"tortilla-canelo":1,"tortilla-sarten":1};
@@ -1017,7 +1017,7 @@ function partTotal(rec,pid,part){
   }
   if(cfg.group==="contable"){
     // Pesar bolsa: cajas completas (cada caja = qtyPerPackage piezas, sin
-    // pesar) + peso de la bolsa suelta / peso por pieza, redondeado a
+    // pesar) + peso del paquete suelto / peso por pieza, redondeado a
     // piezas enteras. Ej. salsas sobre: caja de 500 sobres, sobre de 0.009 kg.
     if(cfg.inPackage&&cfg.weighBag){
       const wpp=num(cfg.weightPerPiece)>0?num(cfg.weightPerPiece):0.009;
@@ -1300,14 +1300,14 @@ function countInputsHtml(pid,part){
     h+='</div><div class="hint"><b data-boxes-tot="'+pid+'">'+boxesPartTotal(S.draft,pid,part)+'</b> cajas en esta parte · Sin quesear ×'+fmt(tortillaPerBox(pid,"C"))+' por caja; con especialidad ×'+fmt(tortillaPerBox(pid,"Q"))+' por caja. Cada caja es de una sola especialidad.</div>';
     return h;
   }
-  // Pesar bolsa: cajas completas (sin pesar) + peso de la bolsa suelta,
+  // Pesar bolsa: cajas completas (sin pesar) + peso del paquete suelto,
   // que se divide entre el peso por pieza y se redondea a piezas enteras.
   if(cfg.group==="contable"&&cfg.inPackage&&cfg.weighBag){
     const qpp=num(cfg.qtyPerPackage);
     const wpp=num(cfg.weightPerPiece)>0?num(cfg.weightPerPiece):0.009;
     return '<div class="fields">'
       +'<label>Cajas (de '+fmt(qpp)+' sobres)<input type="number" min="0" step="1" inputmode="numeric" data-pid="'+pid+'" data-field="cajas" data-part="'+part+'" value="'+v("cajas")+'"></label>'
-      +'<label>Peso de la bolsa suelta (kg)<input type="number" min="0" step="0.001" inputmode="decimal" data-pid="'+pid+'" data-field="pesoBolsa" data-part="'+part+'" value="'+v("pesoBolsa")+'"></label>'
+      +'<label>Peso del paquete suelto (kg)<input type="number" min="0" step="0.001" inputmode="decimal" data-pid="'+pid+'" data-field="pesoBolsa" data-part="'+part+'" value="'+v("pesoBolsa")+'"></label>'
       +'</div>'
       +'<div class="hint">Total: <b data-weigh-tot="'+pid+'">'+fmt(partTotal(S.draft,pid,part))+'</b> sobres = cajas × '+fmt(qpp)+' + peso / '+fmt(wpp)+' kg (redondeado).</div>';
   }
@@ -1329,7 +1329,7 @@ function countInputsHtml(pid,part){
   types.forEach((ty,i)=>{
     const label=ty.name?esc(ty.name):("de "+fmt(num(ty.size))+" "+unit);
     const val=Array.isArray(d.bolsas)?(d.bolsas[i]==null?"":d.bolsas[i]):"";
-    h+='<label>Bolsas '+label+'<input type="number" min="0" step="1" inputmode="numeric" data-pid="'+pid+'" data-field="bolsas" data-bag-idx="'+i+'" data-part="'+part+'" value="'+esc(val)+'" '+(num(ty.size)<=0?"disabled":"")+'>'+'</label>';
+    h+='<label>Paquetes '+label+'<input type="number" min="0" step="1" inputmode="numeric" data-pid="'+pid+'" data-field="bolsas" data-bag-idx="'+i+'" data-part="'+part+'" value="'+esc(val)+'" '+(num(ty.size)<=0?"disabled":"")+'>'+'</label>';
   });
   h+='<label>Kg sueltos (opcional)<input type="number" min="0" step="0.001" inputmode="decimal" data-pid="'+pid+'" data-field="sueltos" data-part="'+part+'" value="'+v("sueltos")+'"></label>';
   if(cfg.useTare&&Number(part)===2){
@@ -1337,14 +1337,14 @@ function countInputsHtml(pid,part){
   }
   h+='</div>';
   let hintTxt="Total: ";
-  if(types.length) hintTxt+=types.map(ty=>{const nm=ty.name?ty.name:("bolsas de "+fmt(num(ty.size))+" "+unit);return nm+" × su peso";}).join(" + ")+" + kg sueltos";
+  if(types.length) hintTxt+=types.map(ty=>{const nm=ty.name?ty.name:("paquetes de "+fmt(num(ty.size))+" "+unit);return nm+" × su peso";}).join(" + ")+" + kg sueltos";
   else hintTxt+="kg sueltos";
   if(cfg.useTare){
     if(Number(part)===2) hintTxt+=' + (báscula − recipiente '+fmt(num(cfg.tareWeight))+' kg)';
     else hintTxt+=' · La báscula con recipiente se pesa solo en cocina';
   }
   h+='<div class="hint">'+hintTxt+'.</div>';
-  if(!hasBags) h+='<div class="hint">Configura los tipos de bolsa en Configuración para poder contar bolsas.</div>';
+  if(!hasBags) h+='<div class="hint">Configura los tipos de paquete en Configuración para poder contar paquetes.</div>';
   return h;
 }
 /* Pestañas de los 4 pasos del conteo (1 Cuarto frío, 2 Cocina,
@@ -1405,7 +1405,7 @@ function renderCount(){
       +'<div class="grid2"><div><label class="f">Fecha</label><input type="date" id="h-fecha" value="'+esc(isoDate(new Date()))+'"></div>'
       +'<div><label class="f">Hora</label><input type="time" id="h-hora" value="'+esc(hhmm(new Date()))+'"></div></div>'
       +'<button class="btn primary" id="btn-start">Empezar conteo → Cuarto frío</button>'
-      +'<p class="note">Antes de contar, revisa en <b>Configuración</b> que cada insumo tenga su método de conteo (paquetes, pesar bolsa, envases y recipientes).</p></div>';
+      +'<p class="note">Antes de contar, revisa en <b>Configuración</b> que cada insumo tenga su método de conteo (paquetes, pesar paquete, envases y recipientes).</p></div>';
     document.getElementById("btn-start").addEventListener("click",()=>{
       const suc=document.getElementById("h-sucursal").value.trim();
       const tur=document.getElementById("h-turno").value.trim();
@@ -1444,7 +1444,7 @@ function renderCount(){
     +'<p class="muted">'+esc(S.draft.header.sucursal||"Sin sucursal")+' · '+esc(fechaLarga(S.draft.header.fecha))+(S.draft.header.hora?(' · '+esc(hora12(S.draft.header.hora))):"")+(S.draft.header.turno?(' · '+esc(S.draft.header.turno)):"")+(S.draft.header.hechoPor?' · por '+esc(S.draft.header.hechoPor):'')+' · <span id="count-progress"></span></p>'
     +'<div class="secchips">'+SECTIONS.map((s,i)=>'<button class="secchip" data-secjump="'+i+'">'+esc(s)+'</button>').join("")+'</div></div>'
     +'<div class="card" style="background:#ffffff;border:2px solid #E8C88A"><p style="margin:0;font-weight:700;color:#8E1616">Anota aquí todo lo que hay en el '+(part===1?'cuarto frío':'área de la cocina')+', insumo por insumo.</p></div>'
-    +(unconfigured?'<p class="hint">⚠️ '+unconfigured+' insumo(s) sin tamaño de envase — configúralos en Configuración para poder contar bolsas.</p>':"")
+    +(unconfigured?'<p class="hint">⚠️ '+unconfigured+' insumo(s) sin tamaño de envase — configúralos en Configuración para poder contar paquetes.</p>':"")
     +'<div id="count-list">';
   SECTIONS.forEach(sec=>{
     h+='<h3 class="sec" data-resumen-sec="'+sec+'">'+sec+'</h3>';
@@ -2185,7 +2185,7 @@ function renderHistory(){
 /* La configuración se comparte como un texto de una sola línea (para que no
    se rompa al pasarlo por WhatsApp): prefijo reconocible + JSON compacto en
    base64. Incluye todo lo de Configuración: grupos, cantidades por paquete
-   (las dos de tortillas), tipos de bolsa, envases con su unidad y recipiente,
+   (las dos de tortillas), tipos de paquete, envases con su unidad y recipiente,
    y las recetas de la explosión.
    La sucursal/turno/fecha/hora NO son configuración: son del encabezado. */
 const CFG_PREFIX="QUESIHELPER-CONFIG:";
@@ -2456,22 +2456,22 @@ function renderConfig(){
               +'<p class="note">Cada caja es de una sola especialidad.</p>';
           } else {
             h+='<label class="f">'+(c.weighBag?"Sobres por caja":"Cantidad por paquete")+'</label><input type="number" min="1" step="1" inputmode="numeric" data-cfg-field="qtyPerPackage" data-pid="'+p.id+'" value="'+esc(c.qtyPerPackage==null?"":c.qtyPerPackage)+'">';
-            h+='<label class="check"><input type="checkbox" data-cfg-field="weighBag" data-pid="'+p.id+'" '+(c.weighBag?"checked":"")+'> La bolsa suelta se pesa (no se cuenta pieza por pieza)</label>';
+            h+='<label class="check"><input type="checkbox" data-cfg-field="weighBag" data-pid="'+p.id+'" '+(c.weighBag?"checked":"")+'> El paquete suelto se pesa (no se cuenta pieza por pieza)</label>';
             if(c.weighBag){
               h+='<label class="f">Peso por pieza (kg)</label><input type="number" min="0" step="0.001" inputmode="decimal" data-cfg-field="weightPerPiece" data-pid="'+p.id+'" value="'+esc(c.weightPerPiece==null?"":c.weightPerPiece)+'">'
-                +'<p class="note">Total = cajas × sobres por caja + peso de la bolsa suelta / peso por pieza (redondeado a piezas enteras). Ej. un sobre pesa 0.009 kg (9 g).</p>';
+                +'<p class="note">Total = cajas × sobres por caja + peso del paquete suelto / peso por pieza (redondeado a piezas enteras). Ej. un sobre pesa 0.009 kg (9 g).</p>';
             }
           }
         }
       } else {
         const types=bagTypesOf(c);
-        h+='<label class="f">Tipos de bolsa (peso por bolsa)</label>';
+        h+='<label class="f">Tipos de paquete (peso por paquete)</label>';
         types.forEach((ty,i)=>{
           h+='<div class="grid2" style="margin-top:6px"><div><input type="text" placeholder="Nombre (opcional)" data-cfg-field="bagTypeName" data-bag-idx="'+i+'" data-pid="'+p.id+'" value="'+esc(ty.name||"")+'"></div>'
             +'<div style="display:flex;gap:6px"><input type="number" min="0" step="0.001" inputmode="decimal" data-cfg-field="bagTypeSize" data-bag-idx="'+i+'" data-pid="'+p.id+'" value="'+esc(ty.size==null?"":ty.size)+'" style="flex:1;min-width:0">'
             +'<button class="btn small ghost" data-del-bag="'+p.id+':'+i+'">✕</button></div></div>';
         });
-        h+='<button class="btn small secondary" data-add-bag="'+p.id+'" style="margin-top:6px">+ Agregar tipo de bolsa</button>';
+        h+='<button class="btn small secondary" data-add-bag="'+p.id+'" style="margin-top:6px">+ Agregar tipo de paquete</button>';
         h+='<label class="f">Unidad</label><select data-cfg-field="envUnit" data-pid="'+p.id+'">'
           +["kg","l","porción"].map(u=>'<option value="'+u+'" '+(c.envUnit===u?"selected":"")+'>'+u+'</option>').join("")+'</select>'
           +'<label class="check"><input type="checkbox" data-cfg-field="useTare" data-pid="'+p.id+'" '+(c.useTare?"checked":"")+'> Agregar peso del recipiente</label>';
