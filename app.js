@@ -1155,25 +1155,6 @@ function show(view){
   updateThumb();
 }
 
-/* Deslizar entre pestañas superiores (Contar / Hoja / Historial / Configuración) */
-let touchStartX=0, touchStartY=0;
-document.addEventListener("touchstart",e=>{
-  const t=e.touches[0]; touchStartX=t.clientX; touchStartY=t.clientY;
-  touchStartX._ignore = !!(e.target.closest && e.target.closest('.secchips, input, textarea, select, button, .scrollx, .parttabs'));
-},{passive:true});
-document.addEventListener("touchend",e=>{
-  if(touchStartX._ignore) return;
-  const t=e.changedTouches[0];
-  const dx=t.clientX-touchStartX, dy=t.clientY-touchStartY;
-  if(Math.abs(dx)<60 || Math.abs(dx)<Math.abs(dy)*1.5) return;
-  const views=["count","sheet","history","config"];
-  const idx=views.indexOf(ui.view);
-  if(idx<0) return;
-  let nextIdx = dx<0 ? idx+1 : idx-1;
-  if(nextIdx<0||nextIdx>=views.length) return;
-  confirmCfgExit(()=>show(views[nextIdx]));
-},{passive:true});
-
 document.getElementById("nav").addEventListener("click",e=>{
   const b=e.target.closest("button[data-view]");
   if(b) confirmCfgExit(()=>show(b.dataset.view));
@@ -1183,9 +1164,7 @@ document.getElementById("nav").addEventListener("click",e=>{
 function bindDiscard(){
   const b=document.getElementById("btn-discard");
   if(b) b.addEventListener("click",()=>{
-    if(confirm("¿Descartar el borrador? Se perderá el conteo sin guardar.")){
-      S.draft=null; save(); show("count");
-    }
+    showConfirmModal("Descartar borrador","¿Descartar el borrador? Se perderá el conteo sin guardar.",()=>{ S.draft=null; save(); show("count"); });
   });
 }
 
@@ -1491,7 +1470,7 @@ function renderCount(){
   if(te) te.addEventListener("click",()=>{ui.part=3;save();renderCount();stepAnim();stepTransition(3);window.scrollTo(0,0);});
   document.getElementById("btn-view-sheet").addEventListener("click",()=>{save();show("sheet");});
   document.getElementById("btn-discard").addEventListener("click",()=>{
-    if(confirm("¿Descartar el borrador de este conteo? Se pierde lo capturado.")){S.draft=null;save();renderCount();}
+    showConfirmModal("Descartar borrador","¿Descartar el borrador de este conteo? Se pierde lo capturado.",()=>{S.draft=null;save();renderCount();});
   });
   updateCountProgress();
   updateThumb();
@@ -1882,9 +1861,7 @@ function renderSheet(){
   });
   const ce=document.getElementById("btn-cancel-edit");
   if(ce) ce.addEventListener("click",()=>{
-    if(confirm("¿Cancelar la edición? Se perderán los cambios.")){
-      S.draft=null; save(); show("history"); toast("Edición cancelada");
-    }
+    showConfirmModal("Cancelar edición","¿Cancelar la edición? Se perderán los cambios.",()=>{ S.draft=null; save(); show("history"); toast("Edición cancelada"); });
   });
   document.getElementById("btn-print-share").addEventListener("click",()=>{
     if(hasCapPrintSheet()){
@@ -1944,9 +1921,14 @@ function editHist(id){
   const rec=S.history.find(r=>r.id===id);
   if(!rec) return;
   if(S.draft&&draftHasData(S.draft)){
-    if(!confirm("Tienes un conteo sin terminar. ¿Quieres guardarlo en el historial antes de editar esta hoja?")) return;
-    saveToHistory();
+    showConfirmModal("Conteo sin terminar","¿Quieres guardarlo en el historial antes de editar esta hoja?",()=>{ saveToHistory(); doEditHist(id); });
+    return;
   }
+  doEditHist(id);
+}
+function doEditHist(id){
+  const rec=S.history.find(r=>r.id===id);
+  if(!rec) return;
   const clone=JSON.parse(JSON.stringify(rec));
   clone._editId=rec.id;
   S.draft=clone;
@@ -2195,11 +2177,7 @@ function renderHistory(){
     editHist(b.dataset.editHist);
   }));
   el.querySelectorAll("[data-del-hist]").forEach(b=>b.addEventListener("click",()=>{
-    if(confirm("¿Borrar este inventario guardado?")){
-      S.history=S.history.filter(r=>r.id!==b.dataset.delHist);
-      save(); renderHistory(); toast("Inventario borrado");
-      syncDeleteRecord(b.dataset.delHist);
-    }
+    showConfirmModal("Borrar inventario","¿Borrar este inventario guardado?",()=>{ S.history=S.history.filter(r=>r.id!==b.dataset.delHist); save(); renderHistory(); toast("Inventario borrado"); syncDeleteRecord(b.dataset.delHist); });
   }));
 }
 
@@ -2315,21 +2293,20 @@ function importCfg(){
     say("La configuración no trae ningún insumo conocido. No se cambió nada.");
     return;
   }
-  if(!confirm("¿Reemplazar la configuración actual con la importada? Se borra lo que tengas configurado.")) return;
-  const base=defaultCfg();
-  if(cleaned) PRODUCTS.forEach(p=>{ if(cleaned[p.id]) Object.assign(base[p.id],cleaned[p.id]); });
-  // Las recetas se mezclan con los valores por defecto: una receta parcial
-  // importada no borra los campos que no trae.
-  if(cleanedRecipes){
-    RECIPES.forEach(def=>{
-      if(cleanedRecipes[def.key]) Object.assign(base.recipes[def.key],cleanedRecipes[def.key]);
-    });
-  }
-  S.cfg=base;
-  compatCfg();
-  touchCfg();
-  renderConfig();
-  toast("Configuración importada");
+  showConfirmModal("Importar configuración","¿Reemplazar la configuración actual con la importada? Se borra lo que tengas configurado.",()=>{
+    const base=defaultCfg();
+    if(cleaned) PRODUCTS.forEach(p=>{ if(cleaned[p.id]) Object.assign(base[p.id],cleaned[p.id]); });
+    if(cleanedRecipes){
+      RECIPES.forEach(def=>{
+        if(cleanedRecipes[def.key]) Object.assign(base.recipes[def.key],cleanedRecipes[def.key]);
+      });
+    }
+    S.cfg=base;
+    compatCfg();
+    touchCfg();
+    renderConfig();
+    toast("Configuración importada");
+  });
 }
 
 /* ============ Vista Configuración ============ */
@@ -2544,9 +2521,7 @@ function renderConfig(){
   }));
   const rb=document.getElementById("btn-reset-cfg");
   if(rb) rb.addEventListener("click",()=>{
-    if(confirm("¿Restablecer todos los insumos a los valores iniciales?")){
-      S.cfg=defaultCfg(); touchCfg(); renderConfig(); toast("Configuración restablecida");
-    }
+    showConfirmModal("Restablecer configuración","¿Restablecer todos los insumos a los valores iniciales?",()=>{ S.cfg=defaultCfg(); touchCfg(); renderConfig(); toast("Configuración restablecida"); });
   });
   const bsc=document.getElementById("btn-share-cfg");
   if(bsc) bsc.addEventListener("click",shareCfg);
