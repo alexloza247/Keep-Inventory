@@ -2161,9 +2161,10 @@ function renderHistory(){
       const counted=PRODUCTS.filter(p=>invTotal(rec,p.id)!==0).length;
       const f1=fechaLarga(hdr.fecha);
       const h12=hora12(hdr.hora);
+      const quien=hdr.hechoPor||rec._by||"";
       h+='<div class="hist-item"><b>'+esc(f1)+(h12?' · '+esc(h12):'')+'</b><br>'
         +'<span class="muted">'+esc(hdr.sucursal||"Sin sucursal")+' · '+counted+' productos con inventario</span>'
-        +(rec._by?'<br><span class="muted">Realizado por '+esc(rec._by)+'</span>':'')
+        +(quien?'<br><span class="muted">Realizado por '+esc(quien)+'</span>':'')
         +'<div class="row" style="margin-top:8px"><button class="btn small primary" data-view-hist="'+rec.id+'">Ver hoja</button>'
         +'<button class="btn small secondary" data-edit-hist="'+rec.id+'">Editar</button>'
         +'<button class="btn small ghost" data-del-hist="'+rec.id+'">Borrar</button></div></div>';
@@ -2859,7 +2860,8 @@ async function syncPushRecord(rec){
   if(!syncUser||!rec||!rec.id) return false;
   const branch=syncBranch()||((rec.header&&rec.header.sucursal)||"");
   if(!branch) return false;
-  if(!rec._by){ const name=syncName(); if(name) rec._by=name; }
+  const name=syncName();
+  if(!rec._by && name) rec._by=name;
   try{
     const {error}=await sb().from("inventories").upsert({
       id:rec.id,
