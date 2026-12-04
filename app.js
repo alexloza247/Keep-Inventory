@@ -1159,8 +1159,10 @@ function show(view){
 let touchStartX=0, touchStartY=0;
 document.addEventListener("touchstart",e=>{
   const t=e.touches[0]; touchStartX=t.clientX; touchStartY=t.clientY;
+  touchStartX._ignore = !!(e.target.closest && e.target.closest('.secchips, input, textarea, select, button, .scrollx, .parttabs'));
 },{passive:true});
 document.addEventListener("touchend",e=>{
+  if(touchStartX._ignore) return;
   const t=e.changedTouches[0];
   const dx=t.clientX-touchStartX, dy=t.clientY-touchStartY;
   if(Math.abs(dx)<60 || Math.abs(dx)<Math.abs(dy)*1.5) return;
