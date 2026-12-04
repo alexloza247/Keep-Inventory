@@ -2867,6 +2867,7 @@ async function syncPushRecord(rec){
   try{
     // Guardar totales calculados para que See Inventory no recalcule
     try{
+      rec._cfg=JSON.parse(JSON.stringify(S.cfg));
       rec._totals={};
       PRODUCTS.forEach(pr=>{
         rec._totals[pr.id]={inv:invTotal(rec,pr.id),dif:difOf(rec,pr.id),cf:partTotal(rec,pr.id,1),cocina:partTotal(rec,pr.id,2),kardex:num(rec.kardex&&rec.kardex[pr.id]),devmer:num(rec.devmer&&rec.devmer[pr.id])};
