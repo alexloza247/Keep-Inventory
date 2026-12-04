@@ -174,7 +174,7 @@
   .cfg-prod .row{justify-content:space-between}
   .check{display:flex;gap:8px;align-items:center;margin:8px 0;font-size:calc(14px * var(--fs))}
   .check input{width:20px;height:20px;accent-color:#8E1616}
-  #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#3A2A1A;color:#fff;padding:10px 16px;border-radius:20px;font-size:calc(14px * var(--fs));opacity:0;pointer-events:none;transition:opacity .25s;z-index:50;max-width:92vw;text-align:center}
+  #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#3A2A1A;color:#fff;padding:10px 16px;border-radius:20px;font-size:calc(14px * var(--fs));opacity:0;pointer-events:none;transition:opacity .25s;z-index:70;max-width:92vw;text-align:center}
   #toast.show{opacity:1}
   #step-overlay{position:fixed;left:0;right:0;top:180px;bottom:0;z-index:45;background:rgba(251,243,228,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;overflow:hidden}
   #step-overlay[hidden]{display:none}

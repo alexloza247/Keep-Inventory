@@ -3066,9 +3066,11 @@ function withTimeout(promise,ms,msg){
 async function syncSignIn(userRaw,pass,btn){
   if(userRaw===undefined) userRaw=(document.getElementById("sync-user")||{}).value||"";
   if(pass===undefined) pass=(document.getElementById("sync-pass")||{}).value||"";
-  if(!userRaw||!pass){ toast("Escribe usuario y contraseña"); return; }
+  const gateStatus=document.getElementById("gate-status");
+  if(gateStatus) gateStatus.textContent="";
+  if(!userRaw||!pass){ const m="Escribe usuario y contraseña"; toast(m); if(gateStatus){gateStatus.textContent=m;gateStatus.style.color="#8E1616";} return; }
   const email=syncEmailFromUser(userRaw);
-  if(!email){ toast("Escribe un usuario válido"); return; }
+  if(!email){ const m="Escribe un usuario válido"; toast(m); if(gateStatus){gateStatus.textContent=m;gateStatus.style.color="#8E1616";} return; }
   if(!btn) btn=document.getElementById("btn-sync-submit");
   if(btn){ btn.disabled=true; btn.textContent="Un momento…"; }
   try{
@@ -3093,7 +3095,7 @@ async function syncSignIn(userRaw,pass,btn){
     syncEnsureProfileRow().catch(()=>{});
     syncReconcile().catch(()=>{});
     syncSubscribe();
-  }catch(e){ toast("No se pudo iniciar sesión: "+(e.message||e)); }
+  }catch(e){ const m="Usuario o contraseña incorrectos. Intenta de nuevo."; toast(m); const gs=document.getElementById("gate-status"); if(gs){gs.textContent=m;gs.style.color="#8E1616";} }
   finally{ if(btn){ btn.disabled=false; btn.textContent="Iniciar sesión"; } }
 }
 async function syncSignOut(){
