@@ -2152,7 +2152,7 @@ function renderHistory(){
   });
   order.sort((a,b)=> b.localeCompare(a));
   order.forEach(mk=>{
-    const recs=groups[mk];
+    const recs=groups[mk].slice().sort((a,b)=>(((b.header&&b.header.fecha)||"")+" "+((b.header&&b.header.hora)||"")).localeCompare(((a.header&&a.header.fecha)||"")+" "+((a.header&&a.header.hora)||"")));
     const mm=/^(\d{4})-(\d{2})$/.exec(mk);
     const mLabel=mm?(MESES[parseInt(mm[2],10)-1].charAt(0).toUpperCase()+MESES[parseInt(mm[2],10)-1].slice(1)+" "+mm[1]):"Sin fecha";
     h+='<h3 class="sec">'+esc(mLabel)+' · '+recs.length+' inventario'+(recs.length===1?"":"s")+'</h3>';
@@ -3018,7 +3018,7 @@ function mergeRemoteRows(rows,opts){
     S.history.forEach(r=>{ if(!remoteIds[r.id]) toPush.push(r); });
   }
   if(changed){
-    S.history.sort((a,b)=>num(b.savedAt||b.createdAt)-num(a.savedAt||a.createdAt));
+    S.history.sort((a,b)=>(((b.header&&b.header.fecha)||"")+" "+((b.header&&b.header.hora)||"")).localeCompare(((a.header&&a.header.fecha)||"")+" "+((a.header&&a.header.hora)||"")));
     save();
   }
   return {changed:changed,toPush:toPush};
