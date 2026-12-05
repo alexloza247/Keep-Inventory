@@ -1830,9 +1830,22 @@ function renderSheet(){
   const readonly=!!ui.histId;
   const editing=!!(S.draft&&S.draft._editId);
   const hdr=rec.header||{};
+  /* Faltantes: productos con inventario 0 SIN contar Devolución/Merma. */
+  const faltantes=PRODUCTS.filter(pr=>{
+    let tt=partTotal(rec,pr.id,1)+partTotal(rec,pr.id,2);
+    const exKey=EXPLOSION_PRODUCTS[pr.id];
+    if(exKey) tt+=num(explosionOf(rec)[exKey]);
+    return tt===0;
+  });
+  const faltantesHtml='<div class="card" style="border:1px solid #E8B4B4;background:#FFF5F5"><h3 style="margin:0 0 8px;color:#8E1616">Faltantes (no hay en el inventario)</h3>'
+    +(faltantes.length
+      ?'<ul style="margin:0;padding-left:18px">'+faltantes.map(pr=>'<li>'+esc(pr.name)+'</li>').join('')+'</ul>'
+      :'<p class="muted" style="margin:0">No hay faltantes, todo tiene inventario.</p>')
+    +'</div>';
   let h='<h2>Resumen'+(readonly?' · guardado':(editing?' · editando':""))+'</h2>'
     +'<button class="btn primary" id="btn-print-share">🖨️ Imprimir / Compartir PDF</button>'
     +'<div class="card"><p class="muted" style="margin:0"><b>'+esc(hdr.sucursal||"Sin sucursal")+'</b></p><p class="muted" style="margin:4px 0 0">'+esc(fechaLarga(hdr.fecha||""))+(hdr.hora?(' · '+esc(hora12(hdr.hora))):"")+(hdr.turno?(' · '+esc(hdr.turno)):"")+'</p>'+(hdr.hechoPor?('<p class="muted" style="margin:4px 0 0">Realizado por '+esc(hdr.hechoPor)+'</p>'):"")+'</div>'
+    +faltantesHtml
     +(!readonly?'<button class="btn primary" id="btn-save-history">💾 '+(editing?'Guardar cambios':'Guardar en historial')+'</button>':"")
     +(editing?'<button class="btn ghost" id="btn-cancel-edit">Cancelar edición</button>':"")
     +'<div style="margin:10px 0 4px"><input type="search" id="resumen-search" placeholder="🔍 Buscar producto..." value="'+esc(ui.resumenSearch||"")+'" autocomplete="off" style="width:100%;padding:10px 12px;font-size:calc(15px * var(--fs));border:1px solid #EAD9B8;border-radius:10px;background:#fff;color:#3A2A1A"></div>'
