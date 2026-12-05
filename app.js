@@ -768,6 +768,7 @@ function compatCfg(){
   // (el canelo no la lleva: es un postre sin especialidades, una sola
   // cantidad por caja).
   PRODUCTS.forEach(p=>{
+    if(S.cfg[p.id]&&S.cfg[p.id].active===undefined) S.cfg[p.id].active=true;
     if(p.sec==="TORTILLAS"&&p.id!=="tortilla-canelo"&&S.cfg[p.id]&&S.cfg[p.id].inPackage&&S.cfg[p.id].qtyPerPackageEsp==null) S.cfg[p.id].qtyPerPackageEsp=TORTILLA_PER_BOX_ESP[p.id];
   });
   // El canelo es un postre sin especialidades ni queso: una sola cantidad
@@ -1438,7 +1439,7 @@ function renderCount(){
   if(part===4){ renderKardex(); return; }
   if(part===5){ renderConfirmacion(); return; }
   const partName=part===1?"Cuarto frío":"Cocina";
-  const unconfigured=PRODUCTS.filter(p=>S.cfg[p.id].group==="nocontable"&&!bagTypesOf(S.cfg[p.id]).some(t=>num(t.size)>0)).length;
+  const unconfigured=PRODUCTS.filter(p=>cfgActive(p.id)&&S.cfg[p.id].group==="nocontable"&&!bagTypesOf(S.cfg[p.id]).some(t=>num(t.size)>0)).length;
   let h='<div id="count-head"><div class="count-head-row"><h2>Conteo · '+partName+'</h2><button class="btn ghost btn-discard-top" id="btn-discard">Descartar borrador</button></div>'
     +'<div class="parttabs">'+partTabsHtml(part)+'</div>'
     +'<p class="muted">'+esc(S.draft.header.sucursal||"Sin sucursal")+' · '+esc(fechaLarga(S.draft.header.fecha))+(S.draft.header.hora?(' · '+esc(hora12(S.draft.header.hora))):"")+(S.draft.header.turno?(' · '+esc(S.draft.header.turno)):"")+(S.draft.header.hechoPor?' · por '+esc(S.draft.header.hechoPor):'')+' · <span id="count-progress"></span></p>'
@@ -1448,7 +1449,7 @@ function renderCount(){
     +'<div id="count-list">';
   SECTIONS.forEach(sec=>{
     h+='<h3 class="sec" data-resumen-sec="'+sec+'">'+sec+'</h3>';
-    PRODUCTS.filter(p=>p.sec===sec).forEach(p=>{
+    PRODUCTS.filter(p=>p.sec===sec&&cfgActive(p.id)).forEach(p=>{
       h+='<div class="prod" data-prod="'+p.id+'"><div class="prod-head"><span><b>'+esc(p.name)+'</b> <span class="um">'+esc(p.um)+'</span></span><span class="tot" data-tot="'+p.id+'">'+fmt(partTotal(S.draft,p.id,part))+' <small>'+esc(p.um)+'</small></span></div>'
         +countInputsHtml(p.id,part)+devRowHtml(p.id)+'</div>';
     });
@@ -1569,7 +1570,7 @@ function renderKardex(){
     +'<div id="kardex-list">';
   SECTIONS.forEach(sec=>{
     h+='<h3 class="sec" data-resumen-sec="'+sec+'">'+sec+'</h3>';
-    PRODUCTS.filter(p=>p.sec===sec).forEach(p=>{
+    PRODUCTS.filter(p=>p.sec===sec&&cfgActive(p.id)).forEach(p=>{
       const k=num(rec.kardex&&rec.kardex[p.id]);
       h+='<div class="prod" data-prod="'+p.id+'"><div class="prod-head"><span><b>'+esc(p.name)+'</b> <span class="um">'+esc(p.um)+'</span></span><span class="tot">'+fmt(invTotal(rec,p.id))+' <small>'+esc(p.um)+'</small></span></div>'
         +'<div class="fields"><label>Kardex<input type="number" step="0.001" inputmode="decimal" data-kardex="'+p.id+'" value="'+(k===0?"":esc(fmt(k)))+'"></label>'
@@ -1832,6 +1833,7 @@ function renderSheet(){
   const hdr=rec.header||{};
   /* Faltantes: productos con inventario 0 SIN contar Devolución/Merma. */
   const faltantes=PRODUCTS.filter(pr=>{
+    if(!cfgActive(pr.id)) return false;
     let tt=partTotal(rec,pr.id,1)+partTotal(rec,pr.id,2);
     const exKey=EXPLOSION_PRODUCTS[pr.id];
     if(exKey) tt+=num(explosionOf(rec)[exKey]);
@@ -2239,6 +2241,7 @@ function cleanCfg(raw){
     if(typeof c.inPackage==="boolean") d.inPackage=c.inPackage;
     if(typeof c.useTare==="boolean") d.useTare=c.useTare;
     if(typeof c.weighBag==="boolean") d.weighBag=c.weighBag;
+    if(typeof c.active==="boolean") d.active=c.active;
     // Campos numéricos: solo se incluyen si el texto importado los trae.
     // Si faltan, NO se ponen en null: así la importación parcial no borra
     // los valores por defecto (antes se borraban: cleanCfg ponía null y
@@ -2325,9 +2328,13 @@ function importCfg(){
 
 /* ============ Vista Configuración ============ */
 function cfgGroupDefaults(group){
-  if(group==="contable") return {group:"contable",inPackage:false,qtyPerPackage:null,qtyPerPackageEsp:null,weighBag:false,weightPerPiece:null,envSize:null,envUnit:"kg",useTare:false,tareWeight:null};
-  return {group:"nocontable",inPackage:false,qtyPerPackage:null,qtyPerPackageEsp:null,bagTypes:[],envSize:null,envUnit:"kg",useTare:false,tareWeight:null};
+  if(group==="contable") return {group:"contable",active:true,inPackage:false,qtyPerPackage:null,qtyPerPackageEsp:null,weighBag:false,weightPerPiece:null,envSize:null,envUnit:"kg",useTare:false,tareWeight:null};
+  return {group:"nocontable",active:true,inPackage:false,qtyPerPackage:null,qtyPerPackageEsp:null,bagTypes:[],envSize:null,envUnit:"kg",useTare:false,tareWeight:null};
 }
+/* Un insumo desactivado no aparece en el conteo (ni en Kardex ni en
+   Faltantes). La hojita (Resumen y PDF) queda igual: muestra todos los
+   productos como siempre. Sin el campo, se considera activo. */
+function cfgActive(pid){ const c=S.cfg[pid]; return !c||c.active!==false; }
 /* Pestañas de Configuración: "General" (sucursal y turno, tamaño de
    letra), "Inventario" (configuración de productos, buscador y
    restablecer), "Explosión" (recetas, con buscador) y "Sincronización"
@@ -2455,8 +2462,11 @@ function renderConfig(){
     list.forEach(p=>{
       const c=S.cfg[p.id];
       h+='<div class="cfg-prod" data-cfg="'+p.id+'"><div class="row"><span><b>'+esc(p.name)+'</b> <span class="um">'+esc(p.um)+'</span></span>'
-        +'<button class="btn small ghost" data-move="'+p.id+'">→ '+(group==="contable"?"No contables":"Contables")+'</button></div>';
-      if(p.id==="caja-familiar-qp"||p.id==="caja-chica"){
+        +'<button class="btn small ghost" data-move="'+p.id+'">→ '+(group==="contable"?"No contables":"Contables")+'</button></div>'
+        +'<label class="check"><input type="checkbox" data-cfg-field="active" data-pid="'+p.id+'" '+(cfgActive(p.id)?"checked":"")+'> Activo (aparece en el conteo)</label>';
+      if(!cfgActive(p.id)){
+        h+='<p class="note">Desactivado: no aparece en el conteo, en el Kardex ni en Faltantes. La hojita (Resumen y PDF) sigue mostrando el producto como siempre.</p>';
+      } else if(p.id==="caja-familiar-qp"||p.id==="caja-chica"){
         h+='<p class="note">Se calcula sola de las tortillas: '+(p.id==="caja-familiar-qp"?"suma de las cajas de Tortilla Familiar y Tortilla Sartén":"suma de las cajas de Tortilla Chica y Tortilla Canelo")+' de ambas partes (una caja con sueltas cuenta como caja), más las cajas vacías que se piden en el conteo. No se cuenta a mano (salvo las vacías).</p>';
       } else if(group==="contable"){
         h+='<label class="check"><input type="checkbox" data-cfg-field="inPackage" data-pid="'+p.id+'" '+(c.inPackage?"checked":"")+'> Viene en paquete</label>';
@@ -2515,7 +2525,9 @@ function renderConfig(){
     const prod=PRODUCTS.find(p=>p.id===pid);
     showConfirmModal("Cambiar grupo", "⚠️ Mover '"+(prod?prod.name:pid)+"' de "+(ng==="contable"?"No contables a Contables":"Contables a No contables")+" reinicia su método de conteo. ¿Continuar?", ()=>{
       const keepUnit=S.cfg[pid].envUnit;
+      const keepActive=S.cfg[pid].active!==false;
       S.cfg[pid]=cfgGroupDefaults(ng);
+      S.cfg[pid].active=keepActive;
       if(ng==="nocontable") S.cfg[pid].envUnit=keepUnit||"kg";
       touchCfg(); renderConfig();
       toast("Insumo movido a "+(ng==="contable"?"Contables":"No contables"));
@@ -2579,7 +2591,7 @@ document.getElementById("view-config").addEventListener("input",e=>{
     else types[idx].size=(inp.value===""?null:inp.value);
     touchCfg(); return;
   }
-  if(f==="inPackage"||f==="useTare"||f==="weighBag"){
+  if(f==="inPackage"||f==="useTare"||f==="weighBag"||f==="active"){
     S.cfg[pid][f]=inp.checked;
     if(f==="inPackage"&&inp.checked){
       if(S.cfg[pid].qtyPerPackage==null) S.cfg[pid].qtyPerPackage=1;
@@ -2599,7 +2611,7 @@ document.getElementById("view-config").addEventListener("input",e=>{
 document.getElementById("view-config").addEventListener("change",e=>{
   const inp=e.target.closest("[data-cfg-field]");
   if(!inp) return;
-  if(inp.dataset.cfgField==="inPackage"||inp.dataset.cfgField==="useTare"||inp.dataset.cfgField==="weighBag"){
+  if(inp.dataset.cfgField==="inPackage"||inp.dataset.cfgField==="useTare"||inp.dataset.cfgField==="weighBag"||inp.dataset.cfgField==="active"){
     S.cfg[inp.dataset.pid][inp.dataset.cfgField]=inp.checked;
     if(inp.dataset.cfgField==="weighBag"&&inp.checked&&num(S.cfg[inp.dataset.pid].weightPerPiece)<=0) S.cfg[inp.dataset.pid].weightPerPiece=0.009;
     touchCfg(); renderConfig();
