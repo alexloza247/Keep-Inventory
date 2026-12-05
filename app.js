@@ -2461,9 +2461,7 @@ function renderConfig(){
     h+='<h3 class="sec" data-cfg-group="'+group+'">'+(group==="contable"?"Contables":"No contables")+' ('+list.length+')</h3>';
     list.forEach(p=>{
       const c=S.cfg[p.id];
-      h+='<div class="cfg-prod" data-cfg="'+p.id+'"><div class="row"><span><b>'+esc(p.name)+'</b> <span class="um">'+esc(p.um)+'</span></span>'
-        +'<span style="display:flex;gap:8px;align-items:center"><button class="btn small ghost" data-move="'+p.id+'">→ '+(group==="contable"?"No contables":"Contables")+'</button>'
-        +'<label class="check" style="margin:0;white-space:nowrap"><input type="checkbox" data-cfg-field="active" data-pid="'+p.id+'" '+(cfgActive(p.id)?"checked":"")+'> Activo</label></span></div>';
+      h+='<div class="cfg-prod" data-cfg="'+p.id+'"><div class="row"><span><b>'+esc(p.name)+'</b> <span class="um">'+esc(p.um)+'</span></span></div>';
       if(!cfgActive(p.id)){
         h+='<p class="note">Desactivado: no aparece en el conteo, en el Kardex ni en Faltantes. La hojita (Resumen y PDF) sigue mostrando el producto como siempre.</p>';
       } else if(p.id==="caja-familiar-qp"||p.id==="caja-chica"){
@@ -2503,7 +2501,9 @@ function renderConfig(){
           h+='<label class="f">Peso del recipiente (kg)</label><input type="number" min="0" step="0.001" inputmode="decimal" data-cfg-field="tareWeight" data-pid="'+p.id+'" value="'+esc(c.tareWeight==null?"":c.tareWeight)+'">';
         }
       }
-      h+='</div>';
+      h+='<div class="row" style="margin-top:10px;justify-content:center;gap:20px"><button class="btn small ghost" data-move="'+p.id+'">→ '+(group==="contable"?"No contables":"Contables")+'</button>'
+        +'<label class="check" style="margin:0;white-space:nowrap"><input type="checkbox" data-cfg-field="active" data-pid="'+p.id+'" '+(cfgActive(p.id)?"checked":"")+'> Activo</label></div>'
+        +'</div>';
     });
   });
     h+='<button class="btn secondary" id="btn-reset-cfg">Restablecer valores iniciales</button>';
