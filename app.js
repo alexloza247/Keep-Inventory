@@ -2462,8 +2462,8 @@ function renderConfig(){
     list.forEach(p=>{
       const c=S.cfg[p.id];
       h+='<div class="cfg-prod" data-cfg="'+p.id+'"><div class="row"><span><b>'+esc(p.name)+'</b> <span class="um">'+esc(p.um)+'</span></span>'
-        +'<button class="btn small ghost" data-move="'+p.id+'">→ '+(group==="contable"?"No contables":"Contables")+'</button></div>'
-        +'<label class="check"><input type="checkbox" data-cfg-field="active" data-pid="'+p.id+'" '+(cfgActive(p.id)?"checked":"")+'> Activo (aparece en el conteo)</label>';
+        +'<span style="display:flex;gap:8px;align-items:center"><button class="btn small ghost" data-move="'+p.id+'">→ '+(group==="contable"?"No contables":"Contables")+'</button>'
+        +'<label class="check" style="margin:0;white-space:nowrap"><input type="checkbox" data-cfg-field="active" data-pid="'+p.id+'" '+(cfgActive(p.id)?"checked":"")+'> Activo</label></span></div>';
       if(!cfgActive(p.id)){
         h+='<p class="note">Desactivado: no aparece en el conteo, en el Kardex ni en Faltantes. La hojita (Resumen y PDF) sigue mostrando el producto como siempre.</p>';
       } else if(p.id==="caja-familiar-qp"||p.id==="caja-chica"){
