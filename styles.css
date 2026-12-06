@@ -179,19 +179,15 @@
   #step-overlay{position:fixed;left:0;right:0;top:180px;bottom:0;z-index:45;background:rgba(251,243,228,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;overflow:hidden}
   #step-overlay[hidden]{display:none}
   .step-overlay-msg{font-size:calc(30px * var(--fs));font-weight:800;color:#8E1616;text-align:center;line-height:1.25;max-width:90vw}
-  .step-monkey{line-height:0;will-change:transform}
-  .step-monkey.walk-right{animation:stickWalkRight .95s ease-in-out}
-  .step-monkey.walk-left{animation:stickWalkLeft .95s ease-in-out}
-  .step-monkey .stick{transform-origin:30px 42px;animation:stickBob .28s ease-in-out infinite alternate}
-  .step-monkey .leg-l{transform-origin:30px 42px;animation:legSwing .28s ease-in-out infinite alternate}
-  .step-monkey .leg-r{transform-origin:30px 42px;animation:legSwing .28s ease-in-out infinite alternate-reverse}
-  .step-monkey .arm-l{transform-origin:30px 24px;animation:armSwing .28s ease-in-out infinite alternate-reverse}
-  .step-monkey .arm-r{transform-origin:30px 24px;animation:armSwing .28s ease-in-out infinite alternate}
-  @keyframes stickWalkRight{0%{transform:translateX(-38vw) scaleX(1)}100%{transform:translateX(38vw) scaleX(1)}}
-  @keyframes stickWalkLeft{0%{transform:translateX(38vw) scaleX(-1)}100%{transform:translateX(-38vw) scaleX(-1)}}
-  @keyframes stickBob{from{transform:translateY(0)}to{transform:translateY(-3px)}}
-  @keyframes legSwing{from{transform:rotate(-22deg)}to{transform:rotate(22deg)}}
-  @keyframes armSwing{from{transform:rotate(-18deg)}to{transform:rotate(18deg)}}
+  .step-dots{display:flex;gap:14px;align-items:center;justify-content:center}
+  .step-dots span{width:22px;height:22px;border-radius:50%;background:#2E3A5C;animation:step-dot-bounce 1.2s infinite ease-in-out}
+  .step-dots span:nth-child(2){animation-delay:.15s}
+  .step-dots span:nth-child(3){animation-delay:.3s}
+  @keyframes step-dot-bounce{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-16px);opacity:1}}
+  .step-dots.dir-right{animation:dots-drift-right .95s ease-in-out}
+  .step-dots.dir-left{animation:dots-drift-left .95s ease-in-out}
+  @keyframes dots-drift-right{0%{transform:translateX(-30px)}100%{transform:translateX(30px)}}
+  @keyframes dots-drift-left{0%{transform:translateX(30px)}100%{transform:translateX(-30px)}}
 
   /* Bienvenida la primera vez: pide la sucursal y el turno una sola vez
      al abrir la app. El fondo oscurece lo demás, pero no bloquea: con

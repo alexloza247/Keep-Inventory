@@ -1158,7 +1158,10 @@ function show(view){
 
 document.getElementById("nav").addEventListener("click",e=>{
   const b=e.target.closest("button[data-view]");
-  if(b) confirmCfgExit(()=>show(b.dataset.view));
+  if(!b) return;
+  /* Tocar la pestaña en la que ya estás: sube hasta el principio. */
+  if(b.dataset.view===ui.view){ window.scrollTo({top:0,behavior:"smooth"}); return; }
+  confirmCfgExit(()=>show(b.dataset.view));
 });
 
 
@@ -1371,14 +1374,10 @@ let _lastStepPart=null;
 function showStepOverlay(msg,dir){
   const ov=document.getElementById("step-overlay");
   const m=document.getElementById("step-overlay-msg");
-  const mk=document.getElementById("step-monkey");
   if(!ov||!m) return;
   m.textContent=msg||"";
-  if(mk){
-    mk.classList.remove("walk-right","walk-left");
-    void mk.offsetWidth;
-    mk.classList.add(dir==="left"?"walk-left":"walk-right");
-  }
+  const dd=ov.querySelector(".step-dots");
+  if(dd){ dd.classList.remove("dir-left","dir-right"); void dd.offsetWidth; dd.classList.add(dir==="left"?"dir-left":"dir-right"); }
   const tabs=document.querySelector("#count-head .parttabs")||document.getElementById("count-head");
   if(tabs){ try{ const r=tabs.getBoundingClientRect(); ov.style.top=Math.max(0,Math.round(r.bottom))+"px"; }catch(e){} }
   ov.hidden=false;
