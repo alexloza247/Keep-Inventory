@@ -180,7 +180,7 @@
   #step-overlay[hidden]{display:none}
   .step-overlay-msg{font-size:calc(30px * var(--fs));font-weight:800;color:#8E1616;text-align:center;line-height:1.25;max-width:90vw}
   .step-dots{display:flex;gap:14px;align-items:center;justify-content:center}
-  .step-dots span{width:22px;height:22px;border-radius:50%;background:#2E3A5C;animation:step-dot-bounce 1.2s infinite ease-in-out}
+  .step-dots span{width:22px;height:22px;border-radius:50%;background:#000;animation:step-dot-bounce 1.2s infinite ease-in-out}
   .step-dots span:nth-child(2){animation-delay:.15s}
   .step-dots span:nth-child(3){animation-delay:.3s}
   @keyframes step-dot-bounce{0%,60%,100%{transform:translateY(0);opacity:.45}30%{transform:translateY(-16px);opacity:1}}
