@@ -108,5 +108,5 @@ jobs:
         timeout-minutes: 5
         with:
           name: AlunaInventory-APK
-          path: AlunaInventory.apk
+          path: AlunaInventory-signed.apk
           retention-days: 7
