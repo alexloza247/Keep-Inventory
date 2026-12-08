@@ -2341,7 +2341,7 @@ function cfgActive(pid){ const c=S.cfg[pid]; return !c||c.active!==false; }
 function recipesConfigHtml(){
   const r=recipesOf();
   let h='<h3 class="sec">Explosión / Recetas</h3>'
-    +'<div class="card"><p class="muted">Por cada pizza, cuántos insumos se gastan (en kg). La explosión usa estas recetas para calcular los insumos de las tortillas contadas. Solo cuentan queso, pasta y pepperoni; las demás especialidades no tienen receta por el momento.</p></div>'
+    +'<div class="card"><p class="muted">Por cada pizza, cuántos insumos se gastan (en kilogramos). La explosión usa estas recetas para calcular los insumos de las tortillas contadas.</p></div>'
     +'<div style="margin:10px 0 4px"><input type="search" id="cfg-recipe-search" placeholder="🔍 Buscar receta..." value="'+esc(ui.cfgRecipeSearch||"")+'" autocomplete="off" style="width:100%;padding:10px 12px;font-size:calc(15px * var(--fs));border:1px solid #BBD2D7;border-radius:10px;background:#fff;color:#000B3D"></div>'
     +'<p id="cfg-recipe-no-results" class="note" hidden>Sin resultados</p>';
   RECIPES.forEach(def=>{
@@ -2442,11 +2442,11 @@ function renderConfig(){
     +'</div>';
   if(tab==="general"){
     h+='<h3 class="sec">Sucursal y turno</h3>'
-    +'<div class="card"><p class="muted">La sucursal viene de tu cuenta (la asigna el gerente) y no se puede cambiar aquí. El turno viene por defecto ("1 y 2") para todos: cámbialo aquí o en el encabezado de un inventario (solo vale para ese día). La fecha y la hora se ponen solas con las de hoy.</p>'
+    +'<div class="card">'
     +'<label class="f">Sucursal</label><input type="text" id="pref-sucursal" value="'+esc(S.prefs.sucursal)+'" readonly>'
     +'<label class="f">Turno</label><input type="text" id="pref-turno" data-pref="turno" placeholder="Ej. Matutino" value="'+esc(S.prefs.turno)+'"></div>'
     +'<h3 class="sec">Tamaño de letra</h3>'
-    +'<div class="card"><p class="muted">Agranda (o achica) las letras de toda la app en este teléfono. Solo vale para este dispositivo: si otra persona usa la app en su teléfono, pone el tamaño que le convenga ahí. El PDF no cambia.</p>'
+    +'<div class="card"><p class="muted">Cambia el tamaño de todas las letras dentro de la aplicación.</p>'
     +'<div class="parttabs">'+["chico","normal","grande","muygrande"].map(k=>'<button data-fontsize="'+k+'" class="'+(fsCur===k?"on":"")+'">'+FONT_SIZES[k]+'</button>').join("")+'</div></div>';
   } else if(tab==="sync"){
     h+=syncSectionHtml();
@@ -2470,7 +2470,7 @@ function renderConfig(){
         if(c.inPackage){
           if(p.id==="tortilla-canelo"){
             h+='<label class="f">Tortillas por caja</label><input type="number" min="1" step="1" inputmode="numeric" data-cfg-field="qtyPerPackage" data-pid="'+p.id+'" value="'+esc(c.qtyPerPackage==null?"":c.qtyPerPackage)+'">'
-              +'<p class="note">El canelo es un postre: no lleva especialidad ni queso, solo se cuenta por cajas y sueltas.</p>';
+              +'<p class="note">El canelo es un postre: solo se cuentan por cajas y sueltas.</p>';
           } else if(p.sec==="TORTILLAS"){
             h+='<div class="grid2"><div><label class="f">Por paquete · Sin quesear (C)</label><input type="number" min="1" step="1" inputmode="numeric" data-cfg-field="qtyPerPackage" data-pid="'+p.id+'" value="'+esc(c.qtyPerPackage==null?"":c.qtyPerPackage)+'"></div>'
               +'<div><label class="f">Por paquete · Con especialidad</label><input type="number" min="1" step="1" inputmode="numeric" data-cfg-field="qtyPerPackageEsp" data-pid="'+p.id+'" value="'+esc(c.qtyPerPackageEsp==null?"":c.qtyPerPackageEsp)+'"></div></div>'
@@ -2833,7 +2833,7 @@ function syncSectionHtml(){
       +'<div class="row" style="margin-top:10px"><button class="btn primary" id="btn-sync-submit">Iniciar sesión</button></div>'
       +'<p class="note" style="margin-top:8px">Tu gerente te da el usuario y la contraseña de la sucursal.</p>';
   } else {
-    h+='<p class="muted">Sesión: <b>'+esc(syncUserLabel()||syncName()||"")+'</b>'+(syncBranch()?' · Sucursal: <b>'+esc(syncBranch())+'</b>':"")+'</p>'
+    h+='<p class="muted">Sesión: <b>'+esc(syncName()||syncUserLabel()||"")+'</b>'+(syncBranch()?' · Sucursal: <b>'+esc(syncBranch())+'</b>':"")+'</p>'
       +'<div class="row"><button class="btn secondary" id="btn-sync-now">Sincronizar ahora</button><button class="btn ghost" id="btn-sync-signout">Cerrar sesión</button></div>';
   }
   h+='</div>';
