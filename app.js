@@ -2821,6 +2821,33 @@ function syncStatusText(){
   if(!branch) return "Configura tu sucursal en Configuración para sincronizar.";
   return "Conectado · sucursal «"+branch+"» — los inventarios se comparten en tiempo real.";
 }
+/* Día de la app: de 3:00 am a 3:00 am (el cierre es de noche, a las 3 am
+   nadie está contando). La sesión solo vale por el día en curso: al
+   pasar de las 3 am hay que volver a iniciar sesión. */
+const LOGIN_DAY_LS="quesihelper.loginDay";
+function appDay(d){
+  const x=new Date(d||Date.now());
+  if(x.getHours()<3) x.setDate(x.getDate()-1);
+  return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0");
+}
+function saveLoginDay(){ try{ localStorage.setItem(LOGIN_DAY_LS,appDay()); }catch(e){} }
+function loginDayExpired(){
+  try{
+    const ld=localStorage.getItem(LOGIN_DAY_LS);
+    if(!ld){ saveLoginDay(); return false; }
+    return ld!==appDay();
+  }catch(e){ return false; }
+}
+/* Si ya pasó de las 3 am con la sesión del día anterior, se cierra.
+   No se cierra con un conteo a medias: se espera a que se guarde
+   o se descarte. */
+async function checkLoginDay(){
+  if(!syncUser) return;
+  if(!loginDayExpired()) return;
+  if(S.draft&&draftHasData(S.draft)) return;
+  toast("Son las 3:00 am — sesión cerrada, inicia sesión de nuevo");
+  await syncSignOut();
+}
 function syncSectionHtml(){
   let h='<h3 class="sec">Sincronización</h3><div class="card">'
     +'<p class="muted">Con la cuenta de la sucursal, los inventarios se comparten en tiempo real entre los teléfonos del equipo. El inicio de sesión es obligatorio para usar la app.</p>'
@@ -2834,7 +2861,8 @@ function syncSectionHtml(){
       +'<p class="note" style="margin-top:8px">Tu gerente te da el usuario y la contraseña de la sucursal.</p>';
   } else {
     h+='<p class="muted">Sesión: <b>'+esc(syncName()||syncUserLabel()||"")+'</b>'+(syncBranch()?' · Sucursal: <b>'+esc(syncBranch())+'</b>':"")+'</p>'
-      +'<div class="row"><button class="btn secondary" id="btn-sync-now">Sincronizar ahora</button><button class="btn ghost" id="btn-sync-signout">Cerrar sesión</button></div>';
+      +'<div class="row"><button class="btn secondary" id="btn-sync-now">Sincronizar ahora</button><button class="btn ghost" id="btn-sync-signout">Cerrar sesión</button></div>'
+      +'<p class="note" style="margin-top:8px">La sesión se cierra sola a las 3:00 am; cada día hay que volver a iniciar sesión.</p>';
   }
   h+='</div>';
   return h;
@@ -3132,6 +3160,7 @@ async function syncSignIn(userRaw,pass,btn){
     else if(syncProfile&&syncProfile.name){ syncProfile.id=syncUser.id; syncProfile.email=email; }
     else { syncProfile={id:syncUser.id,email:email,name:"",branch:syncBranch()}; }
     saveSyncProfile();
+    saveLoginDay();
     /* La sucursal del perfil manda: la cuenta queda amarrada a su
        sucursal, así el encabezado y la sincronización siempre usan la
        que corresponde (evita errores al asignar sucursales). */
@@ -3163,6 +3192,7 @@ async function syncSignOut(){
     localStorage.removeItem("quesihelper.cfg");
     localStorage.removeItem("quesihelper.cfgTs");
     localStorage.removeItem("quesihelper.prefs");
+    localStorage.removeItem(LOGIN_DAY_LS);
     save();
   }catch(e){}
   toast("Sesión cerrada");
@@ -3225,6 +3255,7 @@ async function initSync(){
     const {data}=await client.auth.getSession();
     if(data&&data.session&&data.session.user){
       syncUser=data.session.user;
+      if(loginDayExpired()){ await syncSignOut(); return; }
       const {data:prof}=await client.from("profiles").select("*").eq("id",syncUser.id).maybeSingle();
       if(prof){ syncProfile={id:prof.id,email:prof.email,name:prof.name,branch:prof.branch}; saveSyncProfile(); applyProfileBranch(prof.branch); }
       else if(syncProfile&&!syncProfile.id){ syncProfile.id=syncUser.id; saveSyncProfile(); }
@@ -3237,6 +3268,10 @@ async function initSync(){
   }catch(e){ syncStatus="offline"; console.warn("initSync",e); }
 }
 window.addEventListener("online",()=>{ if(syncUser) syncReconcile(); });
+/* La sesión solo vale por el día (de 3 am a 3 am): se revisa cada minuto
+   y al volver a la app, por si pasó de las 3 am con la app abierta. */
+setInterval(()=>{ checkLoginDay(); },60000);
+document.addEventListener("visibilitychange",()=>{ if(!document.hidden) checkLoginDay(); });
 window.addEventListener("beforeunload",e=>{ if(cfgChanged()){ e.preventDefault(); e.returnValue=""; } });
 
 function showDraftResume(){
