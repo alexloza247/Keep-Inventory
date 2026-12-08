@@ -4,7 +4,7 @@
       "src": "android"
     }
   },
-  "description": "Guarda un archivo de texto directo en la carpeta Descargas del dispositivo (MediaStore en Android 10+), sin abrir el menú de compartir. Plugin local de KeepInventory.",
+  "description": "Guarda un archivo de texto directo en la carpeta Descargas del dispositivo (MediaStore en Android 10+), sin abrir el menú de compartir. Plugin local de Aluna Inventory.",
   "files": [
     "android",
     "dist",

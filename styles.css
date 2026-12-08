@@ -1,4 +1,4 @@
-/* Keep Inventory — estilos (extraído de index.html) */
+/* Aluna Inventory — estilos (extraído de index.html) */
   *{box-sizing:border-box}
   /* Tamaño de letra (Configuración): --fs escala solo el texto en
      pantalla; cada font-size de la vista se multiplica por ella. El PDF
@@ -9,66 +9,66 @@
   html.fs-chico{--fs:.88}
   html.fs-grande{--fs:1.2}
   html.fs-muygrande{--fs:1.4}
-  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#FBF3E4;color:#3A2A1A;font-size:calc(15px * var(--fs));line-height:1.4}
+  body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#FFF7E6;color:#000B3D;font-size:calc(15px * var(--fs));line-height:1.4}
   /* El encabezado (título + pestañas) queda fijo arriba al bajar: un solo
      contenedor sticky con los dos, para que las pestañas no se escondan
      detrás del título al deslizar. En impresión no se ve (ver @media print). */
   #topbar{position:sticky;top:0;z-index:20}
-  header{background:linear-gradient(135deg,#8E1616,#C62828);color:#fff;padding:12px 16px 10px}
+  header{background:#000B3D;color:#fff;padding:12px 16px 10px}
   header h1{margin:0;font-size:calc(19px * var(--fs));line-height:1.2}
-  header p{margin:2px 0 0;font-size:calc(12px * var(--fs));opacity:.9}
+  header p{margin:10px 0 0;font-size:calc(12px * var(--fs));opacity:.9}
   /* Pestañas superiores como píldoras (estilo C): la activa en rojo
      oscuro, las demás en crema. */
-  nav{display:flex;gap:6px;padding:8px 10px;background:#fff;border-bottom:1px solid #F0E2C8}
-  nav button{flex:1;min-width:0;border:none;background:#F0E2C8;color:#9A7B4F;border-radius:20px;padding:9px 2px;font-size:calc(12px * var(--fs));font-weight:700;cursor:pointer;white-space:normal;line-height:1.15;overflow:hidden;text-overflow:ellipsis}
-  nav button.on{background:#8E1616;color:#fff}
+  nav{display:flex;gap:6px;padding:8px 10px;background:#fff;border-bottom:1px solid #BBD2D7}
+  nav button{flex:1;min-width:0;border:none;background:#BBD2D7;color:#00729B;border-radius:20px;padding:9px 2px;font-size:calc(12px * var(--fs));font-weight:700;cursor:pointer;white-space:normal;line-height:1.15;overflow:hidden;text-overflow:ellipsis}
+  nav button.on{background:#00729B;color:#fff}
   main{max-width:860px;margin:0 auto;padding:14px 12px 120px}
   h2{font-size:calc(17px * var(--fs));margin:6px 0 10px}
-  h3.sec{background:#F6E7CE;border:1px solid #EAD9B8;color:#8E1616;border-radius:10px;padding:7px 12px;margin:18px 0 0;font-size:calc(14px * var(--fs));letter-spacing:.4px;text-transform:uppercase}
-  .card{background:#fff;border:1px solid #F0E2C8;border-radius:14px;padding:12px;margin:10px 0;box-shadow:0 1px 3px rgba(142,22,22,.10)}
-  .muted{color:#97794F;font-size:calc(13px * var(--fs))}
+  h3.sec{background:#FFDF9A;border:1px solid #BBD2D7;color:#00729B;border-radius:10px;padding:7px 12px;margin:18px 0 0;font-size:calc(14px * var(--fs));letter-spacing:.4px;text-transform:uppercase}
+  .card{background:#fff;border:1px solid #BBD2D7;border-radius:14px;padding:12px;margin:10px 0;box-shadow:0 1px 3px rgba(0,11,61,.10)}
+  .muted{color:#00729B;font-size:calc(13px * var(--fs))}
   .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-  label.f{display:block;font-size:calc(13px * var(--fs));color:#7A5C33;margin:10px 0 3px}
-  input[type=text],input[type=number],input[type=date],input[type=time],input[type=email],input[type=password],select{width:100%;padding:10px 9px;font-size:calc(15px * var(--fs));border:1px solid #EAD9B8;border-radius:10px;background:#FBF3E4;color:#3A2A1A}
+  label.f{display:block;font-size:calc(13px * var(--fs));color:#00729B;margin:10px 0 3px}
+  input[type=text],input[type=number],input[type=date],input[type=time],input[type=email],input[type=password],select{width:100%;padding:10px 9px;font-size:calc(15px * var(--fs));border:1px solid #BBD2D7;border-radius:10px;background:#FFF7E6;color:#000B3D}
   /* Campo de contraseña con botón Ver/Ocultar dentro (formulario de cuenta) */
   .pw-field{position:relative}
   .pw-field input{padding-right:64px}
-  .pw-eye{position:absolute;right:5px;top:50%;transform:translateY(-50%);background:transparent;border:none;color:#8E1616;font-weight:700;font-size:calc(13px * var(--fs));cursor:pointer;padding:8px 6px}
+  .pw-eye{position:absolute;right:5px;top:50%;transform:translateY(-50%);background:transparent;border:none;color:#00729B;font-weight:700;font-size:calc(13px * var(--fs));cursor:pointer;padding:8px 6px}
   input[type=number]{text-align:right}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
   button.btn{display:block;width:100%;border:none;border-radius:12px;padding:13px;font-size:calc(16px * var(--fs));font-weight:700;cursor:pointer;margin:12px 0 0}
-  button.primary{background:#8E1616;color:#fff}
-  button.secondary{background:#F0E2C8;color:#3A2A1A}
-  button.ghost{background:transparent;color:#8E1616;border:1px solid #8E1616;padding:9px;font-size:calc(14px * var(--fs))}
+  button.primary{background:#FC721C;color:#fff}
+  button.secondary{background:#BBD2D7;color:#000B3D}
+  button.ghost{background:transparent;color:#00729B;border:1px solid #00729B;padding:9px;font-size:calc(14px * var(--fs))}
   button.small{width:auto;display:inline-block;padding:7px 12px;font-size:calc(13.5px * var(--fs));margin:0}
-  .prod{background:#fff;border:1px solid #F0E2C8;border-radius:14px;padding:10px 12px;margin:8px 0;box-shadow:0 1px 3px rgba(142,22,22,.10)}
+  .prod{background:#fff;border:1px solid #BBD2D7;border-radius:14px;padding:10px 12px;margin:8px 0;box-shadow:0 1px 3px rgba(0,11,61,.10)}
   .prod-head{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
   .prod-head b{font-size:calc(15px * var(--fs))}
-  .um{color:#97794F;font-size:calc(12.5px * var(--fs))}
-  .tot{font-weight:700;color:#8E1616;white-space:nowrap}
-  .tot small{color:#97794F;font-weight:400}
+  .um{color:#00729B;font-size:calc(12.5px * var(--fs))}
+  .tot{font-weight:700;color:#00729B;white-space:nowrap}
+  .tot small{color:#00729B;font-weight:400}
   .fields{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
-  .fields label{font-size:calc(12.5px * var(--fs));color:#7A5C33;display:block}
+  .fields label{font-size:calc(12.5px * var(--fs));color:#00729B;display:block}
   .fields input{margin-top:2px}
-  .hint{font-size:calc(12.5px * var(--fs));color:#b45309;margin-top:6px}
+  .hint{font-size:calc(12.5px * var(--fs));color:#F54C1C;margin-top:6px}
   /* Devolución / merma por producto (todos los productos): el check marca
      si el producto tiene devolución; al marcarlo aparece el campo de
      cantidad, que va a la columna Dev/Mer de la hoja y suma al INV. */
-  .devrow{border-top:1px dashed #F0E2C8;margin-top:10px;padding-top:8px}
+  .devrow{border-top:1px dashed #BBD2D7;margin-top:10px;padding-top:8px}
   .devrow label.check{margin:0;font-size:calc(13.5px * var(--fs))}
-  .devrow .devqty{margin-top:8px;font-size:calc(12.5px * var(--fs));color:#7A5C33;display:block}
+  .devrow .devqty{margin-top:8px;font-size:calc(12.5px * var(--fs));color:#00729B;display:block}
   /* El campo de cantidad va escondido hasta marcar el check: sin esta
      regla, el display:block de .devqty le gana al atributo hidden y el
      campo se ve siempre aunque el check no esté marcado. */
   .devrow .devqty[hidden]{display:none}
   .devrow .devqty input{margin-top:2px}
   .flv-grid{margin-top:8px}
-  .flv-row{display:grid;grid-template-columns:minmax(144px,2.1fr) .78fr .78fr 46px;gap:6px;align-items:center;padding:5px 0;border-bottom:1px solid #fafaf9}
+  .flv-row{display:grid;grid-template-columns:minmax(144px,2.1fr) .78fr .78fr 46px;gap:6px;align-items:center;padding:5px 0;border-bottom:1px solid #BBD2D7}
   .flv-name{font-size:calc(12.5px * var(--fs));overflow-wrap:break-word}
   .flv-name b{font-size:calc(13px * var(--fs))}
-  .flv-row label{font-size:calc(11.5px * var(--fs));color:#7A5C33;display:block}
+  .flv-row label{font-size:calc(11.5px * var(--fs));color:#00729B;display:block}
   .flv-row input{width:100%;padding:7px 5px;font-size:calc(14px * var(--fs));margin-top:1px}
-  .flv-tot{font-weight:700;color:#8E1616;text-align:right;font-size:calc(13.5px * var(--fs))}
+  .flv-tot{font-weight:700;color:#00729B;text-align:right;font-size:calc(13.5px * var(--fs))}
   /* Animación de transición entre pasos del conteo: al cambiar de
      paso (pestañas, botones Siguiente/Volver, confirmar) el contenido
      entra con un fundido suave. Se reinicia quitando y poniendo la
@@ -88,31 +88,31 @@
   @keyframes fadeUp{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
   /* Resumen en pantalla: líneas etiqueta:valor por producto */
   .resumen-lines{margin-top:6px}
-  .resumen-line{display:flex;justify-content:space-between;gap:8px;align-items:baseline;border-bottom:1px dashed #F0E2C8;padding:4px 0;font-size:calc(14px * var(--fs))}
+  .resumen-line{display:flex;justify-content:space-between;gap:8px;align-items:baseline;border-bottom:1px dashed #BBD2D7;padding:4px 0;font-size:calc(14px * var(--fs))}
   .resumen-line:last-child{border-bottom:none}
-  .resumen-val{font-weight:700;color:#3A2A1A;white-space:nowrap}
-  .resumen-val b{color:#8E1616}
-  .resumen-line.hl{background:#FFF3E0;border:1px solid #F0D9B0;border-radius:8px;padding:6px 8px;margin:2px -4px;font-weight:700}
+  .resumen-val{font-weight:700;color:#000B3D;white-space:nowrap}
+  .resumen-val b{color:#00729B}
+  .resumen-line.hl{background:#FFDF9A;border:1px solid #FFB65E;border-radius:8px;padding:6px 8px;margin:2px -4px;font-weight:700}
   .resumen-line.hl .resumen-val{font-size:calc(16px * var(--fs))}
-  .resumen-line.hl .resumen-val b{color:#8E1616;font-size:calc(16px * var(--fs))}
+  .resumen-line.hl .resumen-val b{color:#00729B;font-size:calc(16px * var(--fs))}
   /* Paso 5 Confirmación: checklist de pasos terminados */
-  .chk-row{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px dashed #F0E2C8;font-size:calc(14px * var(--fs))}
+  .chk-row{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px dashed #BBD2D7;font-size:calc(14px * var(--fs))}
   .chk-row:last-child{border-bottom:none}
   .chk{font-size:calc(18px * var(--fs));font-weight:700;width:24px;text-align:center;flex-shrink:0}
   .chk.ok{color:#1E7A34}
-  .chk.no{color:#B0A090}
+  .chk.no{color:#BBD2D7}
   /* Advertencia de paso sin realizar */
   .modal-bg{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px}
-  .modal{background:#FFFDF8;border-radius:14px;max-width:420px;width:100%;padding:18px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
-  .modal h3{margin:0 0 8px;font-size:calc(17px * var(--fs));color:#8E1616}
+  .modal{background:#FFF7E6;border-radius:14px;max-width:420px;width:100%;padding:18px;box-shadow:0 10px 40px rgba(0,0,0,.3)}
+  .modal h3{margin:0 0 8px;font-size:calc(17px * var(--fs));color:#00729B}
   .modal .btn{margin-top:10px}
   /* Pasos del conteo como píldoras (estilo C): la activa en rojo oscuro,
      las demás en crema. También lo usan las pestañas de Configuración. */
   .parttabs{display:flex;gap:6px;margin:10px 0}
-  .parttabs button{flex:1;min-width:0;border:none;background:#F0E2C8;color:#9A7B4F;border-radius:20px;padding:9px 6px;font-size:calc(13px * var(--fs));line-height:1.2;font-weight:700;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+  .parttabs button{flex:1;min-width:0;border:none;background:#BBD2D7;color:#00729B;border-radius:20px;padding:9px 6px;font-size:calc(13px * var(--fs));line-height:1.2;font-weight:700;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
   .parttabs .ptn{font-size:calc(15px * var(--fs));line-height:1}
   .parttabs .ptt{font-size:calc(12px * var(--fs));line-height:1.15}
-  .parttabs button.on{background:#8E1616;color:#fff}
+  .parttabs button.on{background:#00729B;color:#fff}
   /* Pestañas de Configuración (5): fila desplazable para que quepan
      todas las etiquetas en el teléfono sin partirse en dos líneas. */
   .cfgtabs{overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:none}
@@ -123,7 +123,7 @@
      pegados arriba, debajo de #topbar, mientras se baja por la lista de
      productos. La altura exacta de #topbar se mide desde JS (variable
      --count-head-top). Solo existe dentro de la vista de conteo. */
-  #count-head{position:sticky;top:var(--count-head-top,122px);z-index:15;background:#FBF3E4;margin:0 -12px;padding:6px 12px 10px;border-bottom:1px solid #F0E2C8}
+  #count-head{position:sticky;top:var(--count-head-top,122px);z-index:15;background:#FFF7E6;margin:0 -12px;padding:6px 12px 10px;border-bottom:1px solid #BBD2D7}
   #count-head h2{margin:0 0 8px}
   .count-head-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 8px}
   #count-head .count-head-row h2{margin:0}
@@ -134,51 +134,51 @@
      dentro del encabezado fijo; cada una lleva a su sección. */
   .secchips{display:flex;gap:6px;overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin-top:8px;padding-bottom:2px}
   .secchips::-webkit-scrollbar{display:none}
-  .secchip{flex:0 0 auto;border:none;background:#F0E2C8;color:#7A5C33;border-radius:20px;padding:6px 12px;font-size:calc(12.5px * var(--fs));font-weight:700;cursor:pointer;white-space:nowrap}
-  .secchip:active{background:#8E1616;color:#fff}
+  .secchip{flex:0 0 auto;border:none;background:#BBD2D7;color:#00729B;border-radius:20px;padding:6px 12px;font-size:calc(12.5px * var(--fs));font-weight:700;cursor:pointer;white-space:nowrap}
+  .secchip:active{background:#00729B;color:#fff}
   /* Desglose de la explosión por pizza: cada bloque lleva el tipo, la
      cantidad de pizzas y sus insumos; el total va aparte. */
-  .expl-brk{border-top:1px solid #F0E2C8;margin-top:8px;padding-top:8px}
+  .expl-brk{border-top:1px solid #BBD2D7;margin-top:8px;padding-top:8px}
   .expl-brk:first-child{border-top:0;margin-top:0;padding-top:0}
   /* Navegación rápida, solo en Contar: slider lateral con paradas por
      sección + dos botones flotantes (arriba/abajo) en la esquina
      inferior derecha. */
   #quicknav{position:fixed;inset:0;z-index:30;pointer-events:none}
   #quicknav[hidden]{display:none}
-  #scrollslider{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:14px;height:36vh;background:rgba(58,42,26,.10);border-radius:7px;pointer-events:auto;touch-action:none}
-  #scrollslider .thumb{position:absolute;left:1px;right:1px;top:0;height:48px;background:#8E1616;border-radius:6px;cursor:grab;touch-action:none}
+  #scrollslider{position:absolute;right:2px;top:50%;transform:translateY(-50%);width:14px;height:36vh;background:rgba(0,11,61,.10);border-radius:7px;pointer-events:auto;touch-action:none}
+  #scrollslider .thumb{position:absolute;left:1px;right:1px;top:0;height:48px;background:#00729B;border-radius:6px;cursor:grab;touch-action:none}
   #scrollbtns{position:absolute;right:12px;bottom:12px;display:flex;flex-direction:column;gap:8px;pointer-events:auto}
-  #scrollbtns button{width:44px;height:44px;border-radius:50%;border:1px solid #EAD9B8;background:#fff;color:#8E1616;font-size:calc(20px * var(--fs));font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.18);cursor:pointer}
-  .sheet{background:#fff;border:1px solid #EAD9B8;border-radius:14px;padding:12px 10px}
-  .sheet-head{border:2px solid #44403c;padding:8px 10px;margin-bottom:10px}
+  #scrollbtns button{width:44px;height:44px;border-radius:50%;border:1px solid #BBD2D7;background:#fff;color:#00729B;font-size:calc(20px * var(--fs));font-weight:700;box-shadow:0 2px 8px rgba(0,0,0,.18);cursor:pointer}
+  .sheet{background:#fff;border:1px solid #BBD2D7;border-radius:14px;padding:12px 10px}
+  .sheet-head{border:2px solid #000B3D;padding:8px 10px;margin-bottom:10px}
   .sheet-head .logo{text-align:right;font-weight:800;font-size:calc(13px * var(--fs));line-height:1.1}
   .sheet-head table{width:100%;border-collapse:collapse}
-  .sheet-head td{border:1px solid #a8a29e;padding:5px 7px;font-size:calc(13.5px * var(--fs));width:50%}
-  .sheet-head td b{font-size:calc(12px * var(--fs));color:#7A5C33}
+  .sheet-head td{border:1px solid #BBD2D7;padding:5px 7px;font-size:calc(13.5px * var(--fs));width:50%}
+  .sheet-head td b{font-size:calc(12px * var(--fs));color:#00729B}
   table.inv{width:100%;border-collapse:collapse;margin:0 0 4px;font-size:calc(13px * var(--fs))}
-  table.inv th,table.inv td{border:1px solid #a8a29e;padding:4px 5px;text-align:left}
-  table.inv th{background:#f5f5f4;font-size:calc(11.5px * var(--fs));text-transform:uppercase}
+  table.inv th,table.inv td{border:1px solid #BBD2D7;padding:4px 5px;text-align:left}
+  table.inv th{background:#FFDF9A;font-size:calc(11.5px * var(--fs));text-transform:uppercase}
   table.inv th.flv small{display:block;font-size:calc(9.5px * var(--fs));font-weight:400;text-transform:none;line-height:1.2;white-space:normal}
   table.inv td.num,table.inv th.num{text-align:right}
   table.inv td.parts{font-size:calc(11.5px * var(--fs));line-height:1.35;white-space:nowrap;text-align:right}
-  table.inv input{width:52px;padding:4px 3px;font-size:calc(13px * var(--fs));text-align:right;border:1px solid #EAD9B8;border-radius:5px}
+  table.inv input{width:52px;padding:4px 3px;font-size:calc(13px * var(--fs));text-align:right;border:1px solid #BBD2D7;border-radius:5px}
   table.inv input.wide{width:64px}
-  textarea{width:100%;padding:10px 9px;font-size:calc(14px * var(--fs));border:1px solid #EAD9B8;border-radius:10px;background:#FBF3E4;color:#3A2A1A;font-family:inherit;resize:vertical}
+  textarea{width:100%;padding:10px 9px;font-size:calc(14px * var(--fs));border:1px solid #BBD2D7;border-radius:10px;background:#FFF7E6;color:#000B3D;font-family:inherit;resize:vertical}
   .scrollx{overflow-x:auto}
   .signs{display:flex;gap:18px;margin-top:26px}
-  .signs div{flex:1;border-top:1px solid #44403c;padding-top:4px;font-size:calc(12px * var(--fs));text-align:center;color:#7A5C33}
-  .note{font-size:calc(12.5px * var(--fs));color:#97794F;margin:8px 0}
-  .hist-item{background:#fff;border:1px solid #F0E2C8;border-radius:14px;padding:12px;margin:10px 0;box-shadow:0 1px 3px rgba(142,22,22,.10)}
+  .signs div{flex:1;border-top:1px solid #000B3D;padding-top:4px;font-size:calc(12px * var(--fs));text-align:center;color:#00729B}
+  .note{font-size:calc(12.5px * var(--fs));color:#00729B;margin:8px 0}
+  .hist-item{background:#fff;border:1px solid #BBD2D7;border-radius:14px;padding:12px;margin:10px 0;box-shadow:0 1px 3px rgba(0,11,61,.10)}
   .hist-item b{font-size:calc(15px * var(--fs))}
-  .cfg-prod{background:#fff;border:1px solid #F0E2C8;border-radius:14px;padding:10px 12px;margin:8px 0;box-shadow:0 1px 3px rgba(142,22,22,.10)}
+  .cfg-prod{background:#fff;border:1px solid #BBD2D7;border-radius:14px;padding:10px 12px;margin:8px 0;box-shadow:0 1px 3px rgba(0,11,61,.10)}
   .cfg-prod .row{justify-content:space-between}
   .check{display:flex;gap:8px;align-items:center;margin:8px 0;font-size:calc(14px * var(--fs))}
-  .check input{width:20px;height:20px;accent-color:#8E1616}
-  #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#3A2A1A;color:#fff;padding:10px 16px;border-radius:20px;font-size:calc(14px * var(--fs));opacity:0;pointer-events:none;transition:opacity .25s;z-index:70;max-width:92vw;text-align:center}
+  .check input{width:20px;height:20px;accent-color:#00729B}
+  #toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#000B3D;color:#fff;padding:10px 16px;border-radius:20px;font-size:calc(14px * var(--fs));opacity:0;pointer-events:none;transition:opacity .25s;z-index:70;max-width:92vw;text-align:center}
   #toast.show{opacity:1}
-  #step-overlay{position:fixed;left:0;right:0;top:180px;bottom:0;z-index:45;background:rgba(251,243,228,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;overflow:hidden}
+  #step-overlay{position:fixed;left:0;right:0;top:180px;bottom:0;z-index:45;background:rgba(255,247,230,.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:24px;overflow:hidden}
   #step-overlay[hidden]{display:none}
-  .step-overlay-msg{font-size:calc(30px * var(--fs));font-weight:800;color:#8E1616;text-align:center;line-height:1.25;max-width:90vw}
+  .step-overlay-msg{font-size:calc(30px * var(--fs));font-weight:800;color:#00729B;text-align:center;line-height:1.25;max-width:90vw}
   .step-dots{display:flex;gap:14px;align-items:center;justify-content:center}
   .step-dots span{width:22px;height:22px;border-radius:50%;background:#000;animation:step-dot-bounce 1.2s infinite ease-in-out}
   .step-dots span:nth-child(2){animation-delay:.15s}
@@ -194,11 +194,11 @@
      "Más tarde" se cierra y ya no vuelve a salir. */
   /* Pantalla de inicio de sesión obligatoria: cubre toda la pantalla
      hasta iniciar sesión (sin sesión no se entra a la app). */
-  #login-gate{position:fixed;inset:0;background:#FBF3E4;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}
+  #login-gate{position:fixed;inset:0;background:#FFF7E6;z-index:60;display:flex;align-items:center;justify-content:center;padding:16px}
   #login-gate[hidden]{display:none}
-  .gate-card{background:#fff;border-radius:16px;padding:18px;max-width:420px;width:100%;box-shadow:0 8px 30px rgba(142,22,22,.18)}
+  .gate-card{background:#fff;border-radius:16px;padding:18px;max-width:420px;width:100%;box-shadow:0 8px 30px rgba(0,11,61,.18)}
   .gate-card h2{margin:0 0 6px}
-  .pill{display:inline-block;background:#F6E7CE;color:#8E1616;border-radius:20px;padding:2px 9px;font-size:calc(12px * var(--fs));font-weight:700}
+  .pill{display:inline-block;background:#FFDF9A;color:#00729B;border-radius:20px;padding:2px 9px;font-size:calc(12px * var(--fs));font-weight:700}
   /* Vista de impresión: solo existe para imprimir/PDF, nunca se ve en pantalla */
   #printSheet{display:none}
   @media print{

@@ -1,4 +1,4 @@
-/* Keep Inventory — lógica de la app (extraído de index.html) */
+/* Aluna Inventory — lógica de la app (extraído de index.html) */
 "use strict";
 /* ============ Datos de la hojita (Actualizado Junio 2025 Op) ============ */
 const SECTIONS=["CAJAS","TORTILLAS","INGREDIENTES","SALSAS","ADEREZOS","REFRESCOS","DESECHABLES"];
@@ -1443,7 +1443,7 @@ function renderCount(){
     +'<div class="parttabs">'+partTabsHtml(part)+'</div>'
     +'<p class="muted">'+esc(S.draft.header.sucursal||"Sin sucursal")+' · '+esc(fechaLarga(S.draft.header.fecha))+(S.draft.header.hora?(' · '+esc(hora12(S.draft.header.hora))):"")+(S.draft.header.turno?(' · '+esc(S.draft.header.turno)):"")+(S.draft.header.hechoPor?' · por '+esc(S.draft.header.hechoPor):'')+' · <span id="count-progress"></span></p>'
     +'<div class="secchips">'+SECTIONS.map((s,i)=>'<button class="secchip" data-secjump="'+i+'">'+esc(s)+'</button>').join("")+'</div></div>'
-    +'<div class="card" style="background:#ffffff;border:2px solid #E8C88A"><p style="margin:0;font-weight:700;color:#8E1616">Anota aquí todo lo que hay en el '+(part===1?'cuarto frío':'área de la cocina')+', insumo por insumo.</p></div>'
+    +'<div class="card" style="background:#ffffff;border:2px solid #FFB65E"><p style="margin:0;font-weight:700;color:#00729B">Anota aquí todo lo que hay en el '+(part===1?'cuarto frío':'área de la cocina')+', insumo por insumo.</p></div>'
     +(unconfigured?'<p class="hint">⚠️ '+unconfigured+' insumo(s) sin tamaño de envase — configúralos en Configuración para poder contar paquetes.</p>':"")
     +'<div id="count-list">';
   SECTIONS.forEach(sec=>{
@@ -1527,7 +1527,7 @@ function renderExplosion(){
   let h='<div id="count-head"><div class="count-head-row"><h2>Explosión</h2><button class="btn ghost btn-discard-top" id="btn-discard">Descartar borrador</button></div>'
     +'<div class="parttabs">'+partTabsHtml(3)+'</div>'
     +'<p class="muted">'+esc(hdrE.sucursal||"Sin sucursal")+' · '+esc(fechaLarga(hdrE.fecha||""))+(hdrE.hora?(' · '+esc(hora12(hdrE.hora))):"")+(hdrE.turno?(' · '+esc(hdrE.turno)):"")+(hdrE.hechoPor?(' · por '+esc(hdrE.hechoPor)):"")+'</p></div>'
-    +'<div class="card" style="background:#ffffff;border:2px solid #E8C88A"><p style="margin:0;font-weight:700;color:#8E1616">Insumos que se usaron para las pizzas que quedaron en el inventario, según las recetas. Ya viene calculado: solo léelo y confírmalo.</p></div>'
+    +'<div class="card" style="background:#ffffff;border:2px solid #FFB65E"><p style="margin:0;font-weight:700;color:#00729B">Insumos que se usaron para las pizzas que quedaron en el inventario, según las recetas. Ya viene calculado: solo léelo y confírmalo.</p></div>'
     +'<div class="card"><p class="muted" style="margin:0"><b>Pizzas contadas</b><br>Familiar: '+fmt(qF)+' de queso · '+fmt(ppF)+' de peperonni<br>Chica: '+fmt(qC)+' de queso · '+fmt(ppC)+' de peperonni.</p></div>'
     +brkHtml
     +'<div class="card"><p class="muted"><b>Total</b></p>'
@@ -1565,7 +1565,7 @@ function renderKardex(){
     +'<div class="parttabs">'+partTabsHtml(4)+'</div>'
     +'<p class="muted">'+esc(rec.header.sucursal||"Sin sucursal")+' · '+esc(fechaLarga(rec.header.fecha))+(rec.header.hora?(' · '+esc(hora12(rec.header.hora))):"")+(rec.header.turno?(' · '+esc(rec.header.turno)):"")+(rec.header.hechoPor?' · por '+esc(rec.header.hechoPor):'')+'</p>'
     +'<div class="secchips">'+SECTIONS.map((s,i)=>'<button class="secchip" data-secjump="'+i+'">'+esc(s)+'</button>').join("")+'</div></div>'
-    +'<div class="card" style="background:#ffffff;border:2px solid #E8C88A"><p style="margin:0;font-weight:700;color:#8E1616">Escribe el kardex de cada producto (lo que marca el sistema).<br>El DIF se calcula solo: INV − KARDEX.</p></div>'
+    +'<div class="card" style="background:#ffffff;border:2px solid #FFB65E"><p style="margin:0;font-weight:700;color:#00729B">Escribe el kardex de cada producto (lo que marca el sistema).<br>El DIF se calcula solo: INV − KARDEX.</p></div>'
     +'<div id="kardex-list">';
   SECTIONS.forEach(sec=>{
     h+='<h3 class="sec" data-resumen-sec="'+sec+'">'+sec+'</h3>';
@@ -1649,7 +1649,7 @@ function renderConfirmacion(){
   const chk=(ok)=>ok?'<span class="chk ok">✓</span>':'<span class="chk no">○</span>';
   let h='<div id="count-head"><div class="count-head-row"><h2>Final</h2><button class="btn ghost btn-discard-top" id="btn-discard">Descartar borrador</button></div>'
     +'<div class="parttabs">'+partTabsHtml(5)+'</div>'
-    +'<div class="card" style="background:#ffffff;border:2px solid #E8C88A"><p style="margin:0;font-weight:700;color:#8E1616">Revisa que todo esté terminado y corrige aquí la fecha, la hora y quién hizo el inventario si algo se llenó mal al empezar.</p></div></div>'
+    +'<div class="card" style="background:#ffffff;border:2px solid #FFB65E"><p style="margin:0;font-weight:700;color:#00729B">Revisa que todo esté terminado y corrige aquí la fecha, la hora y quién hizo el inventario si algo se llenó mal al empezar.</p></div></div>'
     +'<div class="card"><p class="muted"><b>Pasos terminados</b></p>'
     +'<div class="chk-row">'+chk(c1>0)+'<span><b>Cuarto frío</b> · '+c1+'/'+PRODUCTS.length+' productos con conteo</span></div>'
     +'<div class="chk-row">'+chk(c2>0)+'<span><b>Cocina</b> · '+c2+'/'+PRODUCTS.length+' productos con conteo</span></div>'
@@ -1838,7 +1838,7 @@ function renderSheet(){
     if(exKey) tt+=num(explosionOf(rec)[exKey]);
     return tt===0;
   });
-  const faltantesHtml='<div class="card" style="border:1px solid #E8B4B4;background:#FFF5F5"><h3 style="margin:0 0 8px;color:#8E1616">Faltantes (no hay en el inventario)</h3>'
+  const faltantesHtml='<div class="card" style="border:1px solid #F54C1C;background:#FFF1E6"><h3 style="margin:0 0 8px;color:#F54C1C">Faltantes (no hay en el inventario)</h3>'
     +(faltantes.length
       ?'<ul style="margin:0;padding-left:18px">'+faltantes.map(pr=>'<li>'+esc(pr.name)+'</li>').join('')+'</ul>'
       :'<p class="muted" style="margin:0">No hay faltantes, todo tiene inventario.</p>')
@@ -1849,7 +1849,7 @@ function renderSheet(){
     +faltantesHtml
     +(!readonly?'<button class="btn primary" id="btn-save-history">💾 '+(editing?'Guardar cambios':'Guardar en historial')+'</button>':"")
     +(editing?'<button class="btn ghost" id="btn-cancel-edit">Cancelar edición</button>':"")
-    +'<div style="margin:10px 0 4px"><input type="search" id="resumen-search" placeholder="🔍 Buscar producto..." value="'+esc(ui.resumenSearch||"")+'" autocomplete="off" style="width:100%;padding:10px 12px;font-size:calc(15px * var(--fs));border:1px solid #EAD9B8;border-radius:10px;background:#fff;color:#3A2A1A"></div>'
+    +'<div style="margin:10px 0 4px"><input type="search" id="resumen-search" placeholder="🔍 Buscar producto..." value="'+esc(ui.resumenSearch||"")+'" autocomplete="off" style="width:100%;padding:10px 12px;font-size:calc(15px * var(--fs));border:1px solid #BBD2D7;border-radius:10px;background:#fff;color:#000B3D"></div>'
     +'<p class="note" id="resumen-no-results" hidden>Sin resultados para esa búsqueda.</p>'
     +'<div class="secchips" style="margin:8px 0">'+SECTIONS.map(s=>'<button class="secchip" data-resumen-jump="'+esc(s)+'">'+esc(s)+'</button>').join("")+'</div>'
     +resumenHtml(rec);
@@ -1991,7 +1991,7 @@ function saveFileBlob(blob,filename){
       var fr=new FileReader();
       fr.onload=function(){
         var b64=String(fr.result).split(",")[1]||"";
-        C.Plugins.BackupDownload.save({filename:filename,data:b64,mime:blob.type||"application/octet-stream",base64:true,folder:"Keep Inventory"}).then(()=>toast("Archivo guardado")).catch(()=>{ downloadBlobFallback(blob,filename); });
+        C.Plugins.BackupDownload.save({filename:filename,data:b64,mime:blob.type||"application/octet-stream",base64:true,folder:"Aluna Inventory"}).then(()=>toast("Archivo guardado")).catch(()=>{ downloadBlobFallback(blob,filename); });
       };
       fr.readAsDataURL(blob);
       return;
@@ -2017,7 +2017,7 @@ function exportExcel(rec){
     +'.num{text-align:right}.pn{text-align:left}.um{text-align:center}'
     +'.psheet{border:2px solid #000;padding:6px}'
     +'</style></head><body>'
-    +'<h2>Keep Inventory — Inventario del día</h2>'
+    +'<h2>Aluna Inventory — Inventario del día</h2>'
     +'<p>Sucursal: '+escX(hdr.sucursal||"")+' | Turno: '+escX(hdr.turno||"")+' | Fecha: '+escX(hdr.fecha||"")+' '+escX(hdr.hora||"")+(hdr.hechoPor?(' | Hecho por: '+escX(hdr.hechoPor)):'')+'</p>'
     +sheetHtml
     +'</body></html>';
@@ -2218,7 +2218,7 @@ function shareCfg(){
   const ta=document.getElementById("cfg-export-text");
   if(ta) ta.value=t;
   if(navigator.share){
-    navigator.share({title:"Configuración Keep Inventory",text:t}).catch(()=>{});
+    navigator.share({title:"Configuración Aluna Inventory",text:t}).catch(()=>{});
   } else {
     copyText(t,"Configuración copiada — pégala en WhatsApp");
   }
@@ -2289,11 +2289,11 @@ function cleanRecipes(raw){
 function importCfg(){
   const ta=document.getElementById("cfg-import-text");
   const msg=document.getElementById("cfg-import-msg");
-  const say=(t,ok)=>{ if(msg){msg.textContent=t;msg.style.color=ok?"#15803d":"#b91c1c";} };
+  const say=(t,ok)=>{ if(msg){msg.textContent=t;msg.style.color=ok?"#15803d":"#F54C1C";} };
   if(!ta) return;
   const raw=ta.value.trim();
   if(raw.indexOf(CFG_PREFIX)!==0){
-    say("Ese texto no es una configuración de Keep Inventory. Pega el texto completo que empieza con "+CFG_PREFIX);
+    say("Ese texto no es una configuración de Aluna Inventory. Pega el texto completo que empieza con "+CFG_PREFIX);
     return;
   }
   let parsed;
@@ -2342,7 +2342,7 @@ function recipesConfigHtml(){
   const r=recipesOf();
   let h='<h3 class="sec">Explosión / Recetas</h3>'
     +'<div class="card"><p class="muted">Por cada pizza, cuántos insumos se gastan (en kg). La explosión usa estas recetas para calcular los insumos de las tortillas contadas. Solo cuentan queso, pasta y pepperoni; las demás especialidades no tienen receta por el momento.</p></div>'
-    +'<div style="margin:10px 0 4px"><input type="search" id="cfg-recipe-search" placeholder="🔍 Buscar receta..." value="'+esc(ui.cfgRecipeSearch||"")+'" autocomplete="off" style="width:100%;padding:10px 12px;font-size:calc(15px * var(--fs));border:1px solid #d6d3d1;border-radius:10px;background:#fff;color:#26221f"></div>'
+    +'<div style="margin:10px 0 4px"><input type="search" id="cfg-recipe-search" placeholder="🔍 Buscar receta..." value="'+esc(ui.cfgRecipeSearch||"")+'" autocomplete="off" style="width:100%;padding:10px 12px;font-size:calc(15px * var(--fs));border:1px solid #BBD2D7;border-radius:10px;background:#fff;color:#000B3D"></div>'
     +'<p id="cfg-recipe-no-results" class="note" hidden>Sin resultados</p>';
   RECIPES.forEach(def=>{
     h+='<div class="cfg-prod" data-recipe-card="'+def.key+'"><div class="row"><span><b>'+esc(def.label)+'</b> <span class="um">por pizza</span></span></div><div class="fields">';
@@ -2453,7 +2453,7 @@ function renderConfig(){
   } else if(tab==="explosion"){
     h+=recipesConfigHtml();
   } else {
-    h+='<div style="margin:10px 0 4px"><input type="search" id="cfg-search" placeholder="🔍 Buscar insumo..." value="'+esc(ui.cfgSearch||"")+'" autocomplete="off" style="width:100%;padding:10px 12px;font-size:calc(15px * var(--fs));border:1px solid #d6d3d1;border-radius:10px;background:#fff;color:#26221f"></div>'
+    h+='<div style="margin:10px 0 4px"><input type="search" id="cfg-search" placeholder="🔍 Buscar insumo..." value="'+esc(ui.cfgSearch||"")+'" autocomplete="off" style="width:100%;padding:10px 12px;font-size:calc(15px * var(--fs));border:1px solid #BBD2D7;border-radius:10px;background:#fff;color:#000B3D"></div>'
     +'<p id="cfg-no-results" class="note" hidden>Sin resultados</p>';
   ["contable","nocontable"].forEach(group=>{
     const list=PRODUCTS.filter(p=>S.cfg[p.id].group===group);
@@ -3118,9 +3118,9 @@ async function syncSignIn(userRaw,pass,btn){
   if(pass===undefined) pass=(document.getElementById("sync-pass")||{}).value||"";
   const gateStatus=document.getElementById("gate-status");
   if(gateStatus) gateStatus.textContent="";
-  if(!userRaw||!pass){ const m="Escribe usuario y contraseña"; toast(m); if(gateStatus){gateStatus.textContent=m;gateStatus.style.color="#8E1616";} return; }
+  if(!userRaw||!pass){ const m="Escribe usuario y contraseña"; toast(m); if(gateStatus){gateStatus.textContent=m;gateStatus.style.color="#F54C1C";} return; }
   const email=syncEmailFromUser(userRaw);
-  if(!email){ const m="Escribe un usuario válido"; toast(m); if(gateStatus){gateStatus.textContent=m;gateStatus.style.color="#8E1616";} return; }
+  if(!email){ const m="Escribe un usuario válido"; toast(m); if(gateStatus){gateStatus.textContent=m;gateStatus.style.color="#F54C1C";} return; }
   if(!btn) btn=document.getElementById("btn-sync-submit");
   if(btn){ btn.disabled=true; btn.textContent="Un momento…"; }
   try{
@@ -3145,7 +3145,7 @@ async function syncSignIn(userRaw,pass,btn){
     syncEnsureProfileRow().catch(()=>{});
     syncReconcile().catch(()=>{});
     syncSubscribe();
-  }catch(e){ const m="Usuario o contraseña incorrectos. Intenta de nuevo."; toast(m); const gs=document.getElementById("gate-status"); if(gs){gs.textContent=m;gs.style.color="#8E1616";} }
+  }catch(e){ const m="Usuario o contraseña incorrectos. Intenta de nuevo."; toast(m); const gs=document.getElementById("gate-status"); if(gs){gs.textContent=m;gs.style.color="#F54C1C";} }
   finally{ if(btn){ btn.disabled=false; btn.textContent="Iniciar sesión"; } }
 }
 async function syncSignOut(){
