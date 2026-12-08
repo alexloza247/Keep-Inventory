@@ -49,9 +49,9 @@ jobs:
           if [ -f "index.html" ]; then cp index.html www/ 2>/dev/null || true; fi
           if [ -f "styles.css" ]; then cp styles.css www/ 2>/dev/null || true; fi
           if [ -f "app.js" ]; then cp app.js www/ 2>/dev/null || true; fi
-          if [ ! -f "www/index.html" ]; then echo "KeepInventory App" > www/index.html; fi
+          if [ ! -f "www/index.html" ]; then echo "Aluna Inventory" > www/index.html; fi
 
-      - name: Prepare app icon (logo Fanáticos de la Pizza)
+      - name: Prepare app icon (logo Aluna)
         run: |
           mkdir -p assets
           base64 -d assets/icon-base64.txt > assets/icon.png
@@ -98,15 +98,15 @@ jobs:
             --ks-key-alias "${{ secrets.ALIAS }}" \
             --ks-pass "pass:${{ secrets.KEY_STORE_PASSWORD }}" \
             --key-pass "pass:${{ secrets.KEY_PASSWORD }}" \
-            --out KeepInventory-signed.apk \
+            --out AlunaInventory-signed.apk \
             app-aligned.apk
           rm -f release.jks app-aligned.apk
-          keytool -printcert -jarfile KeepInventory-signed.apk | grep "SHA256:"
+          keytool -printcert -jarfile AlunaInventory-signed.apk | grep "SHA256:"
 
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         timeout-minutes: 5
         with:
-          name: KeepInventory-APK
-          path: KeepInventory-signed.apk
+          name: AlunaInventory-APK
+          path: AlunaInventory.apk
           retention-days: 7
