@@ -1772,12 +1772,16 @@ function resumenHtml(rec){
         h+=line("Vacías",fmt(vac));
         h+=line("Con tortillas",fmt(conTort));
       }
-      if(sec==="TORTILLAS"){
+      if(sec==="TORTILLAS"&&p.id!=="tortilla-canelo"){
         FLAVORS.forEach(f=>{
           h+=line(f.code+" · "+f.name,fmt(num(flavorCellValue(rec,p.id,f.code))));
         });
       }
-      if(sec!=="CAJAS"&&sec!=="TORTILLAS"){
+      // El canelo es un postre sin especialidades: se muestra como los
+      // demás insumos (Cuarto frío / Cocina), no con las 13 filas de
+      // especialidades ni con Cajas/Sueltas. El total por parte ya suma
+      // cajas × 1 + sueltas, igual para conteos viejos con desglose.
+      if(sec!=="CAJAS"&&(sec!=="TORTILLAS"||p.id==="tortilla-canelo")){
         h+=line("Cuarto frío",fmt(partTotal(rec,p.id,1)));
         h+=line("Cocina",fmt(partTotal(rec,p.id,2)));
         const exKey=EXPLOSION_PRODUCTS[p.id];
