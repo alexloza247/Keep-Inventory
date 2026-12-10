@@ -3361,7 +3361,7 @@ function showDraftResume(){
     show("count");
   });
   document.getElementById("draft-discard-btn").addEventListener("click",()=>{
-    S.draft=null; save(); d.remove(); show("count");
+    showConfirmModal("Descartar borrador","¿Descartar el borrador? Se perderá el conteo sin guardar.",()=>{ S.draft=null; save(); d.remove(); show("count"); });
   });
 }
 /* ============ Inicio ============ */
