@@ -1329,6 +1329,24 @@ thumbEl.addEventListener("pointercancel",()=>{dragging=false;});
    tortillas (manual) y las cajas vacías (DEV de cajas) son mecanismos
    aparte y siguen como estaban, junto al check. */
 const devOpen=new Set();
+/* Tarjetas de tortilla plegables: tortOpen guarda (solo en pantalla) qué
+   tipos de tortilla están desplegados; por defecto todos empiezan
+   plegados. El contador dice cuántas especialidades ya tienen datos
+   en esta parte (una especialidad cuenta cuando tiene cajas o sueltas,
+   aunque sea 0). */
+const tortOpen=new Set();
+function tortFlavorsDone(rec,pid,part){
+  const d=(rec.parts[String(part)]&&rec.parts[String(part)][pid])||{};
+  const fl=d.flavors||{};
+  return flavorsOf(pid).filter(f=>{
+    const v=fl[f.code]||{};
+    return (v.cajas!=null&&v.cajas!=="")||(v.sueltas!=null&&v.sueltas!=="");
+  }).length;
+}
+function tortCountText(pid,part){
+  if(pid==="tortilla-canelo") return "Solo cajas y sueltas";
+  return tortFlavorsDone(S.draft,pid,part)+"/"+flavorsOf(pid).length+" especialidades";
+}
 function devRowHtml(pid){
   const p=PRODUCTS.find(x=>x.id===pid);
   if(!p) return "";
@@ -1460,6 +1478,7 @@ function renderCount(){
   if(S.draft){ S.draft._part=ui.part; }
   if(!S.draft){
     devOpen.clear();
+    tortOpen.clear();
     el.innerHTML='<h2>Nuevo inventario del día</h2>'
       +'<div class="card">'
       +'<label class="f">Sucursal</label><input type="text" id="h-sucursal" placeholder="Viene de tu cuenta" value="'+esc(S.prefs.sucursal)+'" readonly>'
@@ -1491,6 +1510,7 @@ function renderCount(){
       ui.part=1; save(); renderCount(); stepAnim();
       stepTransition(1);
     });
+    if(!S.prefs.guideSeen) showGuide(0);
     updateThumb();
     return;
   }
@@ -1511,9 +1531,23 @@ function renderCount(){
     +'<div id="count-list">';
   SECTIONS.forEach(sec=>{
     h+='<h3 class="sec" data-resumen-sec="'+sec+'">'+sec+'</h3>';
-    PRODUCTS.filter(p=>p.sec===sec&&cfgActive(p.id)).forEach(p=>{
-      h+='<div class="prod" data-prod="'+p.id+'"><div class="prod-head"><span><b>'+esc(p.name)+'</b> <span class="um">'+esc(p.um)+'</span></span><span class="tot" data-tot="'+p.id+'">'+fmt(partTotal(S.draft,p.id,part))+' <small>'+esc(p.um)+'</small></span></div>'
-        +countInputsHtml(p.id,part)+devRowHtml(p.id)+'</div>';
+    let list=PRODUCTS.filter(p=>p.sec===sec&&cfgActive(p.id));
+    /* En el conteo, el canelo va después de la sartén (es un postre y
+       se cuenta distinto: solo cajas y sueltas). En el Resumen y en la
+       hoja impresa el orden sigue como en la hoja de papel. */
+    if(sec==="TORTILLAS"){
+      const order=["tortilla-familiar","tortilla-chica","tortilla-sarten","tortilla-canelo"];
+      list=list.slice().sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));
+    }
+    list.forEach(p=>{
+      if(p.sec==="TORTILLAS"){
+        const open=tortOpen.has(p.id);
+        h+='<div class="prod" data-prod="'+p.id+'"><div class="prod-head tort-head" data-tort-toggle="'+p.id+'"><span><b>'+esc(p.name)+'</b> <span class="um">'+esc(p.um)+'</span><span class="tort-count" data-tort-count="'+p.id+'">'+tortCountText(p.id,part)+'</span></span><span class="tort-right"><span class="tot" data-tot="'+p.id+'">'+fmt(partTotal(S.draft,p.id,part))+' <small>'+esc(p.um)+'</small></span><span class="tort-chev">'+(open?"▾":"▸")+'</span></span></div>'
+          +'<div class="tort-body"'+(open?"":" hidden")+'>'+countInputsHtml(p.id,part)+devRowHtml(p.id)+'</div></div>';
+      } else {
+        h+='<div class="prod" data-prod="'+p.id+'"><div class="prod-head"><span><b>'+esc(p.name)+'</b> <span class="um">'+esc(p.um)+'</span></span><span class="tot" data-tot="'+p.id+'">'+fmt(partTotal(S.draft,p.id,part))+' <small>'+esc(p.um)+'</small></span></div>'
+          +countInputsHtml(p.id,part)+devRowHtml(p.id)+'</div>';
+      }
     });
   });
   h+='</div>';
@@ -1522,6 +1556,11 @@ function renderCount(){
   h+='<button class="btn secondary" id="btn-view-sheet">Ver hoja (con lo que llevo)</button>';
   el.innerHTML=h;
   updateCountHeadTop();
+  el.querySelectorAll("[data-tort-toggle]").forEach(hd=>hd.addEventListener("click",()=>{
+    const pid=hd.dataset.tortToggle;
+    if(tortOpen.has(pid)) tortOpen.delete(pid); else tortOpen.add(pid);
+    renderCount();
+  }));
   el.querySelectorAll(".parttabs button").forEach(b=>b.addEventListener("click",()=>{const np=parseInt(b.dataset.part,10);if(np!==ui.part){ui.part=np;renderCount();stepAnim();stepTransition(np);}}));
   el.querySelectorAll("[data-secjump]").forEach(b=>b.addEventListener("click",()=>{
     const st=sectionStops()[parseInt(b.dataset.secjump,10)];
@@ -1547,6 +1586,9 @@ function updateCountProgress(){
     const pid=sp.dataset.tot;
     const p=PRODUCTS.find(x=>x.id===pid);
     sp.innerHTML=fmt(partTotal(S.draft,pid,part))+" <small>"+esc(p.um)+"</small>";
+  });
+  document.querySelectorAll("[data-tort-count]").forEach(sp=>{
+    sp.textContent=tortCountText(sp.dataset.tortCount,part);
   });
   document.querySelectorAll("[data-flv-tot]").forEach(sp=>{
     const i=sp.dataset.flvTot.indexOf(":");
@@ -1630,7 +1672,12 @@ function renderKardex(){
     +'<div id="kardex-list">';
   SECTIONS.forEach(sec=>{
     h+='<h3 class="sec" data-resumen-sec="'+sec+'">'+sec+'</h3>';
-    PRODUCTS.filter(p=>p.sec===sec&&cfgActive(p.id)).forEach(p=>{
+    let list=PRODUCTS.filter(p=>p.sec===sec&&cfgActive(p.id));
+    if(sec==="TORTILLAS"){
+      const order=["tortilla-familiar","tortilla-chica","tortilla-sarten","tortilla-canelo"];
+      list=list.slice().sort((a,b)=>order.indexOf(a.id)-order.indexOf(b.id));
+    }
+    list.forEach(p=>{
       const k=num(rec.kardex&&rec.kardex[p.id]);
       h+='<div class="prod" data-prod="'+p.id+'"><div class="prod-head"><span><b>'+esc(p.name)+'</b> <span class="um">'+esc(p.um)+'</span></span><span class="tot">'+fmt(invTotal(rec,p.id))+' <small>'+esc(p.um)+'</small></span></div>'
         +'<div class="fields"><label>Kardex<input type="number" step="0.001" inputmode="decimal" data-kardex="'+p.id+'" value="'+(k===0?"":esc(fmt(k)))+'"></label>'
@@ -1910,10 +1957,10 @@ function renderSheet(){
     +'</div>';
   let h='<h2>Resumen'+(readonly?' · guardado':(editing?' · editando':""))+'</h2>'
     +'<button class="btn primary" id="btn-print-share">🖨️ Imprimir / Compartir PDF</button>'
-    +'<div class="card"><p class="muted" style="margin:0"><b>'+esc(hdr.sucursal||"Sin sucursal")+'</b></p><p class="muted" style="margin:4px 0 0">'+esc(fechaLarga(hdr.fecha||""))+(hdr.hora?(' · '+esc(hora12(hdr.hora))):"")+(hdr.turno?(' · '+esc(hdr.turno)):"")+'</p>'+(hdr.hechoPor?('<p class="muted" style="margin:4px 0 0">Realizado por '+esc(hdr.hechoPor)+'</p>'):"")+'</div>'
-    +faltantesHtml
     +(!readonly?'<button class="btn primary" id="btn-save-history">💾 '+(editing?'Guardar cambios':'Guardar en historial')+'</button>':"")
     +(editing?'<button class="btn ghost" id="btn-cancel-edit">Cancelar edición</button>':"")
+    +'<div class="card"><p class="muted" style="margin:0"><b>'+esc(hdr.sucursal||"Sin sucursal")+'</b></p><p class="muted" style="margin:4px 0 0">'+esc(fechaLarga(hdr.fecha||""))+(hdr.hora?(' · '+esc(hora12(hdr.hora))):"")+(hdr.turno?(' · '+esc(hdr.turno)):"")+'</p>'+(hdr.hechoPor?('<p class="muted" style="margin:4px 0 0">Realizado por '+esc(hdr.hechoPor)+'</p>'):"")+'</div>'
+    +faltantesHtml
     +'<div style="margin:10px 0 4px"><input type="search" id="resumen-search" placeholder="🔍 Buscar producto..." value="'+esc(ui.resumenSearch||"")+'" autocomplete="off" style="width:100%;padding:10px 12px;font-size:calc(15px * var(--fs));border:1px solid #BBD2D7;border-radius:10px;background:#fff;color:#000B3D"></div>'
     +'<p class="note" id="resumen-no-results" hidden>Sin resultados para esa búsqueda.</p>'
     +'<div class="secchips" style="margin:8px 0">'+SECTIONS.map(s=>'<button class="secchip" data-resumen-jump="'+esc(s)+'">'+esc(s)+'</button>').join("")+'</div>'
@@ -3340,6 +3387,47 @@ setInterval(()=>{ checkLoginDay(); },60000);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) checkLoginDay(); });
 window.addEventListener("beforeunload",e=>{ if(cfgChanged()){ e.preventDefault(); e.returnValue=""; } });
 
+/* Mini guía para quien usa la app por primera vez: 4 pasos cortos que
+   aparecen la primera vez que se abre la pantalla de nuevo inventario
+   (la marca queda guardada en el teléfono, así que no vuelve a salir).
+   También se puede volver a abrir con el botón "Ver guía". */
+const GUIDE_STEPS=[
+  {t:"Cuenta en dos partes",d:"Primero anotas los insumos de cuarto frío y después los de cocina, bodega, etc. Cada parte tiene sus productos."},
+  {t:"Llena tarjeta por tarjeta",d:"Cada tarjeta es un producto: escribe las cantidades en sus campos. Si algo se devolvió o se echó a perder, marca '¿Devolución / merma?' y anota cuánto fue."},
+  {t:"Cada insumo se cuenta distinto",d:"Según el insumo, anotas paquetes y sueltos, o pesas el recipiente. Cada tarjeta te pide justo lo que necesita."},
+  {t:"La explosión se calcula sola",d:"La explosión saca sola los insumos que se gastaron en las pizzas que contaste. Tú solo revisas las cantidades y la confirmas."},
+  {t:"Revisar y guardar",d:"Verifica los datos con los que se guardará el inventario y guarda el inventario del día."}
+];
+function closeGuide(){
+  const m=document.getElementById("guide-modal");
+  if(m) m.remove();
+  if(!S.prefs.guideSeen){ S.prefs.guideSeen=1; save(); }
+}
+function showGuide(step){
+  const old=document.getElementById("guide-modal");
+  if(old) old.remove();
+  const st=GUIDE_STEPS[step];
+  const last=step===GUIDE_STEPS.length-1;
+  const d=document.createElement("div");
+  d.id="guide-modal";
+  d.className="modal-bg";
+  d.innerHTML='<div class="modal">'
+    +'<p class="muted" style="margin:0">Paso '+(step+1)+' de '+GUIDE_STEPS.length+'</p>'
+    +'<h3>'+esc(st.t)+'</h3><p class="muted">'+esc(st.d)+'</p>'
+    +'<div class="guide-dots">'+GUIDE_STEPS.map((_,i)=>'<span class="'+(i===step?"on":"")+'">●</span>').join("")+'</div>'
+    +'<div class="guide-btns">'
+    +(step>0?'<button class="btn secondary" id="guide-back">← Atrás</button>':"")
+    +'<button class="btn primary" id="guide-next">'+(last?"Empezar a contar":"Siguiente →")+'</button></div>'
+    +(last?"":'<button class="btn ghost" id="guide-skip">Saltar guía</button>')+'</div>';
+  document.body.appendChild(d);
+  const sk=document.getElementById("guide-skip");
+  if(sk) sk.addEventListener("click",closeGuide);
+  const bk=document.getElementById("guide-back");
+  if(bk) bk.addEventListener("click",()=>showGuide(step-1));
+  document.getElementById("guide-next").addEventListener("click",()=>{
+    if(last) closeGuide(); else showGuide(step+1);
+  });
+}
 function showDraftResume(){
   if(!S.draft||!draftHasData(S.draft)||S.draft._editId) return;
   const old=document.getElementById("draft-resume");
@@ -3383,4 +3471,4 @@ document.getElementById("btn-gate-eye").addEventListener("click",()=>{
   });
 });
 initSync();
-window.QH={get S(){return S;},scrollPos,PRODUCTS,SECTIONS,FLAVORS,flavorsOf,RECIPES,DEFAULT_RECIPES,EXPLOSION_PRODUCTS,partTotal,invTotal,difOf,fmt,defaultCfg,sheetText,show,renderCount,renderSheet,renderHistory,renderConfig,flavorTotal,flavorPartTotal,flavorCellValue,tortillaPerBox,boxesPartTotal,partHasFlavors,bagTypesOf,boxesFlavorPart,partialFlavorPart,partialsOfTypePart,vaciasPart,vaciasTotal,printSheetHtml,renderPrintSheet,exportCfgText,importCfg,shareCfg,cleanCfg,cleanRecipes,recipesOf,explosionTotals,explosionOf,explosionBreakdown,sectionStops,nearestStop,updateThumb,maxScroll,b64encode,b64decode,compatCfg,compatDraftCanelo,normText,applyCfgSearch,hasCapPrintSheet,printSheetNative,FONT_SIZES,applyFontSize,updateCountHeadTop,editHist,draftHasData,migrateCaneloRecord,sbReady,syncStatusText,syncSectionHtml,mergeRemoteRows,syncReconcile,syncPushRecord,syncDeleteRecord,syncSignIn,syncSignOut,initSync,saveToHistory,stableStr,touchCfg,syncPushConfig,syncPullConfig,applyRemoteConfig,syncEmailFromUser,syncUserLabel,syncFetchProfile,applyProfileBranch,withTimeout,fechaLarga,hora12,applyRecipeSearch,applyResumenSearch,exportExcel,exportPdf,showStepOverlay,stepTransition,showDraftResume,migrateNoChicaRecord,compatNoChica};
+window.QH={get S(){return S;},scrollPos,PRODUCTS,SECTIONS,FLAVORS,flavorsOf,RECIPES,DEFAULT_RECIPES,EXPLOSION_PRODUCTS,partTotal,invTotal,difOf,fmt,defaultCfg,sheetText,show,renderCount,renderSheet,renderHistory,renderConfig,flavorTotal,flavorPartTotal,flavorCellValue,tortillaPerBox,boxesPartTotal,partHasFlavors,bagTypesOf,boxesFlavorPart,partialFlavorPart,partialsOfTypePart,vaciasPart,vaciasTotal,printSheetHtml,renderPrintSheet,exportCfgText,importCfg,shareCfg,cleanCfg,cleanRecipes,recipesOf,explosionTotals,explosionOf,explosionBreakdown,sectionStops,nearestStop,updateThumb,maxScroll,b64encode,b64decode,compatCfg,compatDraftCanelo,normText,applyCfgSearch,hasCapPrintSheet,printSheetNative,FONT_SIZES,applyFontSize,updateCountHeadTop,editHist,draftHasData,migrateCaneloRecord,sbReady,syncStatusText,syncSectionHtml,mergeRemoteRows,syncReconcile,syncPushRecord,syncDeleteRecord,syncSignIn,syncSignOut,initSync,saveToHistory,stableStr,touchCfg,syncPushConfig,syncPullConfig,applyRemoteConfig,syncEmailFromUser,syncUserLabel,syncFetchProfile,applyProfileBranch,withTimeout,fechaLarga,hora12,applyRecipeSearch,applyResumenSearch,exportExcel,exportPdf,showStepOverlay,stepTransition,showDraftResume,migrateNoChicaRecord,compatNoChica,showGuide,closeGuide};

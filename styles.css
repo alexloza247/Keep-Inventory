@@ -69,6 +69,21 @@
   .flv-row label{font-size:calc(11.5px * var(--fs));color:#00729B;display:block}
   .flv-row input{width:100%;padding:7px 5px;font-size:calc(14px * var(--fs));margin-top:1px}
   .flv-tot{font-weight:700;color:#00729B;text-align:right;font-size:calc(13.5px * var(--fs))}
+  /* Tarjetas de tortilla plegables: el encabezado se toca para abrir o
+     cerrar; el contador muestra cuántas especialidades ya tienen datos
+     en esta parte (el canelo no tiene especialidades). */
+  .tort-head{cursor:pointer}
+  .tort-head .tort-count{display:block;color:#00729B;font-size:calc(12.5px * var(--fs));font-weight:700;margin-top:2px}
+  .tort-head .tort-right{display:flex;align-items:baseline;gap:8px;flex:none}
+  .tort-chev{color:#00729B;font-weight:700;font-size:calc(17px * var(--fs));line-height:1}
+  .tort-body[hidden]{display:none}
+  /* Mini guía de primera vez: puntitos de paso y botones en fila. */
+  .guide-dots{text-align:center;letter-spacing:6px;margin:12px 0 4px}
+  .guide-dots span{color:#BBD2D7;font-size:calc(13px * var(--fs))}
+  .guide-dots span.on{color:#00729B}
+  .guide-btns{display:flex;gap:8px;margin-top:6px}
+  .guide-btns .btn{flex:1;margin:0}
+  .modal .guide-btns .btn{margin-top:0}
   /* Animación de transición entre pasos del conteo: al cambiar de
      paso (pestañas, botones Siguiente/Volver, confirmar) el contenido
      entra con un fundido suave. Se reinicia quitando y poniendo la
