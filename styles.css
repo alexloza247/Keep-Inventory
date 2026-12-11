@@ -253,3 +253,7 @@
     #printSheet table.psigns .ln{border-top:1px solid #000}
     #printSheet table.psigns .lb{padding-top:1.7pt}
   }
+
+/* Candado de edición simultánea: aviso discreto en el historial y en el conteo. */
+.lock-badge{display:inline-block;margin-top:6px;padding:2px 8px;border:1px solid #FFB65E;border-radius:999px;font-size:12px;color:#00729B;background:#fff;font-weight:600}
+.lock-on{color:#00729B;font-weight:700}
