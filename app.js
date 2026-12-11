@@ -939,7 +939,10 @@ function printSheetNative(jobName){
    o en el encabezado de cada inventario. */
 function newDraft(){
   const now=new Date();
-  return {header:{sucursal:"",turno:"",fecha:isoDate(now),hora:hhmm(now),hechoPor:""},parts:{"1":{},"2":{}},kardex:{},flavors:{},dev:{},devmer:{},createdAt:Date.now()};
+  /* Foto de la configuración al empezar el inventario: un cambio de
+     configuración a mitad del conteo no le afecta, porque los totales
+     y los campos se calculan con esta foto, no con la config en vivo. */
+  return {header:{sucursal:"",turno:"",fecha:isoDate(now),hora:hhmm(now),hechoPor:""},parts:{"1":{},"2":{}},kardex:{},flavors:{},dev:{},devmer:{},createdAt:Date.now(),_cfg:JSON.parse(JSON.stringify(S.cfg))};
 }
 function currentRec(){ return ui.histId? S.history.find(h=>h.id===ui.histId)||null : S.draft; }
 
