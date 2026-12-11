@@ -943,18 +943,30 @@ function newDraft(){
 }
 function currentRec(){ return ui.histId? S.history.find(h=>h.id===ui.histId)||null : S.draft; }
 
+/* Config con la que se calculan los totales de un inventario: si el
+   registro trae su foto (_cfg, guardada al subirlo), se usa esa para
+   que un cambio de configuración después no mueva los totales de un
+   inventario ya guardado. El borrador actual (nuevo o en edición)
+   siempre usa la configuración en vivo. Sin foto (registros viejos),
+   se usa la configuración en vivo. */
+function cfgFor(rec){
+  if(rec&&rec._cfg&&rec!==S.draft) return rec._cfg;
+  return S.cfg;
+}
+
 /* ============ Cálculos ============ */
 /* Tortillas: cada caja es de una sola especialidad. Sin quesear (C) usa
    qtyPerPackage; con especialidad usa qtyPerPackageEsp. */
-function tortillaPerBox(pid,code){
-  const cfg=S.cfg[pid]; if(!cfg) return 0;
-  return code==="C"?num(cfg.qtyPerPackage):num(cfg.qtyPerPackageEsp);
+function tortillaPerBox(pid,code,cfg){
+  cfg=cfg||S.cfg;
+  const c=cfg[pid]; if(!c) return 0;
+  return code==="C"?num(c.qtyPerPackage):num(c.qtyPerPackageEsp);
 }
 function flavorPartTotal(rec,pid,part,code){
   if(!rec) return 0;
   const d=(rec.parts[String(part)]&&rec.parts[String(part)][pid])||{};
   const fl=(d.flavors&&d.flavors[code])||{};
-  return num(fl.cajas)*tortillaPerBox(pid,code)+num(fl.sueltas);
+  return num(fl.cajas)*tortillaPerBox(pid,code,cfgFor(rec))+num(fl.sueltas);
 }
 function flavorTotal(rec,pid,code){ return flavorPartTotal(rec,pid,1,code)+flavorPartTotal(rec,pid,2,code); }
 /* Valor de una celda de especialidad en la hoja: para el canelo (postre sin
@@ -1060,7 +1072,7 @@ function bagTypesOf(cfg){
 }
 function partTotal(rec,pid,part){
   if(!rec) return 0;
-  const cfg=S.cfg[pid]; if(!cfg) return 0;
+  const cfg=cfgFor(rec)[pid]; if(!cfg) return 0;
   const d=(rec.parts[String(part)]&&rec.parts[String(part)][pid])||{};
   const p=PRODUCTS.find(x=>x.id===pid);
   // Las cajas se calculan solas de las tortillas (no se cuentan a mano):
@@ -1116,9 +1128,11 @@ function invTotal(rec,pid){
 }
 function difOf(rec,pid){ return invTotal(rec,pid)-num(rec.kardex?rec.kardex[pid]:0); }
 /* Recetas de la explosión (de Configuración; si faltan o vienen
-   incompletas, los valores por defecto). */
-function recipesOf(){
-  const r=S.cfg.recipes;
+   incompletas, los valores por defecto). Si se pasa una config, se
+   usan sus recetas (para un inventario guardado, su foto). */
+function recipesOf(cfg){
+  cfg=cfg||S.cfg;
+  const r=cfg.recipes;
   if(!r||typeof r!=="object") return JSON.parse(JSON.stringify(DEFAULT_RECIPES));
   const out={};
   RECIPES.forEach(def=>{
@@ -1137,7 +1151,7 @@ function recipesOf(){
    receta, sumado por insumo (pasta, queso, pepperoni, jamón, piña, etc.),
    redondeado a 3 decimales como el resto de la app. */
 function explosionTotals(rec){
-  const r=recipesOf();
+  const r=recipesOf(cfgFor(rec));
   const rd=v=>Math.round(v*1000)/1000;
   const out={};
   RECIPES.forEach(def=>{
@@ -1164,7 +1178,7 @@ function explosionOf(rec){
    la receta (solo los que le corresponden a esa pizza). Los tipos con
    0 pizzas no salen. Usa los mismos valores que el total (en vivo). */
 function explosionBreakdown(rec){
-  const r=recipesOf();
+  const r=recipesOf(cfgFor(rec));
   const rd=v=>Math.round(v*1000)/1000;
   const out=[];
   RECIPES.forEach(def=>{
@@ -2072,6 +2086,12 @@ function saveToHistory(){
   const editId=rec._editId||null;
   delete rec._editId;
   rec.savedAt=Date.now();
+  /* Foto de la configuración con la que se guarda: los totales de este
+     inventario se calculan con ella, así un cambio de configuración
+     después (p. ej. el peso de la bolsa de queso) no mueve los totales
+     de un inventario ya guardado. Al editar y volver a guardar, la foto
+     se actualiza con la configuración de ese momento. */
+  rec._cfg=JSON.parse(JSON.stringify(S.cfg));
   /* Editando una hoja del historial: se actualiza el MISMO registro
      (mismo id y misma posición), no se crea uno nuevo. Si el registro
      ya no existe (se borró mientras tanto), se guarda como nuevo. */
