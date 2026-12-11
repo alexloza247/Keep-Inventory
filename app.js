@@ -944,13 +944,14 @@ function newDraft(){
 function currentRec(){ return ui.histId? S.history.find(h=>h.id===ui.histId)||null : S.draft; }
 
 /* Config con la que se calculan los totales de un inventario: si el
-   registro trae su foto (_cfg, guardada al subirlo), se usa esa para
+   registro trae su foto (_cfg, guardada al crearlo), se usa esa para
    que un cambio de configuración después no mueva los totales de un
-   inventario ya guardado. El borrador actual (nuevo o en edición)
-   siempre usa la configuración en vivo. Sin foto (registros viejos),
-   se usa la configuración en vivo. */
+   inventario ya guardado, ni siquiera al editarlo (el inventario es
+   de ese día, con la configuración de ese día). El borrador nuevo,
+   sin foto, siempre usa la configuración en vivo. Sin foto
+   (registros viejos), se usa la configuración en vivo. */
 function cfgFor(rec){
-  if(rec&&rec._cfg&&rec!==S.draft) return rec._cfg;
+  if(rec&&rec._cfg) return rec._cfg;
   return S.cfg;
 }
 
@@ -1370,7 +1371,11 @@ function devRowHtml(pid){
     +'<label class="devqty"'+(open?"":" hidden")+'>Cantidad devuelta ('+esc(p.um)+')<input type="number" min="0" step="0.001" inputmode="decimal" data-devqty="'+pid+'" value="'+esc(dm==null?"":dm)+'"></label></div>';
 }
 function countInputsHtml(pid,part){
-  const cfg=S.cfg[pid];
+  /* Al editar un inventario guardado, los campos usan la foto de config
+     de ese inventario (p. ej. la bolsa de queso de 5 kg), no la config
+     actual, para que lo que se ve al contar coincida con los totales. */
+  const fullCfg=cfgFor(S.draft);
+  const cfg=fullCfg[pid];
   const d=(S.draft.parts[String(part)]&&S.draft.parts[String(part)][pid])||{};
   const v=(f)=>esc(d[f]==null?"":d[f]);
   const p=PRODUCTS.find(x=>x.id===pid);
@@ -1390,13 +1395,13 @@ function countInputsHtml(pid,part){
     let h='<div class="flv-grid">';
     flavorsOf(pid).forEach(f=>{
       const fl=(d.flavors&&d.flavors[f.code])||{};
-      const pb=tortillaPerBox(pid,f.code);
+      const pb=tortillaPerBox(pid,f.code,fullCfg);
       h+='<div class="flv-row"><span class="flv-name"><b>'+f.code+'</b> '+esc(f.name)+' <span class="um">×'+fmt(pb)+'</span></span>'
         +'<label>Cajas<input type="number" min="0" step="1" inputmode="numeric" data-pid="'+pid+'" data-flavor="'+f.code+'" data-field="cajas" data-part="'+part+'" value="'+esc(fl.cajas==null?"":fl.cajas)+'"></label>'
         +'<label>Sueltas<input type="number" min="0" step="1" inputmode="numeric" data-pid="'+pid+'" data-flavor="'+f.code+'" data-field="sueltas" data-part="'+part+'" value="'+esc(fl.sueltas==null?"":fl.sueltas)+'"></label>'
         +'<span class="flv-tot" data-flv-tot="'+pid+':'+f.code+'">'+fmt(flavorPartTotal(S.draft,pid,part,f.code))+'</span></div>';
     });
-    h+='</div><div class="hint"><b data-boxes-tot="'+pid+'">'+boxesPartTotal(S.draft,pid,part)+'</b> cajas en esta parte · Sin quesear ×'+fmt(tortillaPerBox(pid,"C"))+' por caja; con especialidad ×'+fmt(tortillaPerBox(pid,"Q"))+' por caja. Cada caja es de una sola especialidad.</div>';
+    h+='</div><div class="hint"><b data-boxes-tot="'+pid+'">'+boxesPartTotal(S.draft,pid,part)+'</b> cajas en esta parte · Sin quesear ×'+fmt(tortillaPerBox(pid,"C",fullCfg))+' por caja; con especialidad ×'+fmt(tortillaPerBox(pid,"Q",fullCfg))+' por caja. Cada caja es de una sola especialidad.</div>';
     return h;
   }
   // Pesar bolsa: cajas completas (sin pesar) + peso del paquete suelto,
@@ -2090,8 +2095,9 @@ function saveToHistory(){
      inventario se calculan con ella, así un cambio de configuración
      después (p. ej. el peso de la bolsa de queso) no mueve los totales
      de un inventario ya guardado. Al editar y volver a guardar, la foto
-     se actualiza con la configuración de ese momento. */
-  rec._cfg=JSON.parse(JSON.stringify(S.cfg));
+     se conserva (el inventario es de ese día, con la configuración de
+     ese día); solo se pone la foto al guardar por primera vez. */
+  if(!rec._cfg) rec._cfg=JSON.parse(JSON.stringify(S.cfg));
   /* Editando una hoja del historial: se actualiza el MISMO registro
      (mismo id y misma posición), no se crea uno nuevo. Si el registro
      ya no existe (se borró mientras tanto), se guarda como nuevo. */
@@ -3053,9 +3059,11 @@ async function syncPushRecord(rec){
   const displayName=hechoPor||name||"";
   if(!rec._by && displayName) rec._by=displayName;
   try{
-    // Guardar totales calculados para que See Inventory no recalcule
+    // Guardar totales calculados para que See Inventory no recalcule.
+    // La foto de config se conserva si ya existe (al editar un
+    // inventario viejo no se actualiza con la config de hoy).
     try{
-      rec._cfg=JSON.parse(JSON.stringify(S.cfg));
+      if(!rec._cfg) rec._cfg=JSON.parse(JSON.stringify(S.cfg));
       rec._totals={};
       PRODUCTS.forEach(pr=>{
         rec._totals[pr.id]={inv:invTotal(rec,pr.id),dif:difOf(rec,pr.id),cf:partTotal(rec,pr.id,1),cocina:partTotal(rec,pr.id,2),kardex:num(rec.kardex&&rec.kardex[pr.id]),devmer:num(rec.devmer&&rec.devmer[pr.id])};
