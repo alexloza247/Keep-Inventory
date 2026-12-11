@@ -1249,7 +1249,7 @@ document.getElementById("nav").addEventListener("click",e=>{
 function bindDiscard(){
   const b=document.getElementById("btn-discard");
   if(b) b.addEventListener("click",()=>{
-    showConfirmModal("Descartar borrador","¿Descartar el borrador? Se perderá el conteo sin guardar.",()=>{ S.draft=null; save(); show("count"); });
+    showConfirmModal("Descartar borrador","¿Descartar el borrador? Se perderá el conteo sin guardar.",()=>{ S.draft=null; save(); lockRelease(); show("count"); });
   });
 }
 
@@ -1523,14 +1523,7 @@ function renderCount(){
          se guarda siempre para que la próxima vez ya venga llenado. */
       const hp=document.getElementById("h-hechopor").value.trim();
       S.prefs.hechoPor=hp;
-      S.draft=newDraft();
-      S.draft.header.sucursal=suc;
-      S.draft.header.turno=tur;
-      S.draft.header.hechoPor=hp;
-      S.draft.header.fecha=document.getElementById("h-fecha").value||isoDate(new Date());
-      S.draft.header.hora=document.getElementById("h-hora").value||hhmm(new Date());
-      ui.part=1; save(); renderCount(); stepAnim();
-      stepTransition(1);
+      startNewInventory(suc,tur,hp,document.getElementById("h-fecha").value||isoDate(new Date()),document.getElementById("h-hora").value||hhmm(new Date()));
     });
     if(!S.prefs.guideSeen) showGuide(0);
     updateThumb();
@@ -1546,7 +1539,7 @@ function renderCount(){
   const unconfigured=PRODUCTS.filter(p=>cfgActive(p.id)&&S.cfg[p.id].group==="nocontable"&&!bagTypesOf(S.cfg[p.id]).some(t=>num(t.size)>0)).length;
   let h='<div id="count-head"><div class="count-head-row"><h2>Conteo · '+partName+'</h2><button class="btn ghost btn-discard-top" id="btn-discard">Descartar borrador</button></div>'
     +'<div class="parttabs">'+partTabsHtml(part)+'</div>'
-    +'<p class="muted">'+esc(S.draft.header.sucursal||"Sin sucursal")+' · '+esc(fechaLarga(S.draft.header.fecha))+(S.draft.header.hora?(' · '+esc(hora12(S.draft.header.hora))):"")+(S.draft.header.turno?(' · '+esc(S.draft.header.turno)):"")+(S.draft.header.hechoPor?' · por '+esc(S.draft.header.hechoPor):'')+' · <span id="count-progress"></span></p>'
+    +'<p class="muted">'+esc(S.draft.header.sucursal||"Sin sucursal")+' · '+esc(fechaLarga(S.draft.header.fecha))+(S.draft.header.hora?(' · '+esc(hora12(S.draft.header.hora))):"")+(S.draft.header.turno?(' · '+esc(S.draft.header.turno)):"")+(S.draft.header.hechoPor?' · por '+esc(S.draft.header.hechoPor):'')+' · <span id="count-progress"></span>'+lockBadgeHtml()+'</p>'
     +'<div class="secchips">'+SECTIONS.map((s,i)=>'<button class="secchip" data-secjump="'+i+'">'+esc(s)+'</button>').join("")+'</div></div>'
     +'<div class="card" style="background:#ffffff;border:2px solid #FFB65E"><p style="margin:0;font-weight:700;color:#00729B">Anota aquí todo lo que hay en el '+(part===1?'cuarto frío':'área de la cocina')+', insumo por insumo.</p></div>'
     +(unconfigured?'<p class="hint">⚠️ '+unconfigured+' insumo(s) sin tamaño de envase — configúralos en Configuración para poder contar paquetes.</p>':"")
@@ -1594,7 +1587,7 @@ function renderCount(){
   if(te) te.addEventListener("click",()=>{ui.part=3;save();renderCount();stepAnim();stepTransition(3);window.scrollTo(0,0);});
   document.getElementById("btn-view-sheet").addEventListener("click",()=>{ui.histId=null;save();show("sheet");});
   document.getElementById("btn-discard").addEventListener("click",()=>{
-    showConfirmModal("Descartar borrador","¿Descartar el borrador de este conteo? Se pierde lo capturado.",()=>{S.draft=null;save();renderCount();});
+    showConfirmModal("Descartar borrador","¿Descartar el borrador de este conteo? Se pierde lo capturado.",()=>{S.draft=null;save();lockRelease();renderCount();});
   });
   updateCountProgress();
   updateThumb();
@@ -1762,6 +1755,19 @@ function showConfirmModal(title,msg,onConfirm){
   document.body.appendChild(d);
   document.getElementById("confirm-yes").addEventListener("click",()=>{ d.remove(); onConfirm(); });
   document.getElementById("confirm-no").addEventListener("click",()=>{ d.remove(); });
+}
+/* Aviso de solo lectura con el diseño propio de la app (sin alert
+   nativo): un título, un mensaje y un botón "Entendido". Se usa para
+   decir que alguien más está editando un inventario. */
+function showInfoModal(title,msg){
+  const old=document.getElementById("info-modal");
+  if(old) old.remove();
+  const d=document.createElement("div");
+  d.id="info-modal";
+  d.className="modal-bg";
+  d.innerHTML='<div class="modal"><h3>'+esc(title)+'</h3><p class="muted">'+esc(msg)+'</p><button class="btn primary" id="info-ok">Entendido</button></div>';
+  document.body.appendChild(d);
+  document.getElementById("info-ok").addEventListener("click",()=>{ d.remove(); });
 }
 
 /* ============ Pantalla Final (paso 5) ============
@@ -2009,7 +2015,7 @@ function renderSheet(){
   });
   const ce=document.getElementById("btn-cancel-edit");
   if(ce) ce.addEventListener("click",()=>{
-    showConfirmModal("Cancelar edición","¿Cancelar la edición? Se perderán los cambios.",()=>{ S.draft=null; save(); show("history"); toast("Edición cancelada"); });
+    showConfirmModal("Cancelar edición","¿Cancelar la edición? Se perderán los cambios.",()=>{ S.draft=null; save(); lockRelease(); show("history"); toast("Edición cancelada"); });
   });
   document.getElementById("btn-print-share").addEventListener("click",()=>{
     if(hasCapPrintSheet()){
@@ -2069,10 +2075,26 @@ function editHist(id){
   const rec=S.history.find(r=>r.id===id);
   if(!rec) return;
   if(S.draft&&draftHasData(S.draft)){
-    showConfirmModal("Conteo sin terminar","¿Quieres guardarlo en el historial antes de editar esta hoja?",()=>{ saveToHistory(); doEditHist(id); });
+    showConfirmModal("Conteo sin terminar","¿Quieres guardarlo en el historial antes de editar esta hoja?",()=>{ Promise.resolve(saveToHistory()).then(()=>{ startEditHist(id); }); });
     return;
   }
-  doEditHist(id);
+  startEditHist(id);
+}
+/* Toma el candado del inventario antes de abrirlo para editar: si otra
+   persona lo está editando, avisa con su nombre y no lo abre. Sin
+   sesión (o sin candado disponible) se abre igual que siempre y en el
+   momento, sin esperar a la red. */
+function startEditHist(id){
+  const rec=S.history.find(r=>r.id===id);
+  if(!rec) return;
+  if(!syncUser||!sbReady()||lockUnsupported){ doEditHist(id); return; }
+  lockAcquire((rec.header&&rec.header.sucursal)||syncBranch(),(rec.header&&rec.header.fecha)||isoDate(new Date()),lockHolderName()).then(lk=>{
+    if(!lk.ok){
+      showInfoModal("Inventario en edición",(lk.holder||"Otra persona")+" lo está editando ahora mismo. Espera a que termine y lo guarde.");
+      return;
+    }
+    doEditHist(id);
+  });
 }
 function doEditHist(id){
   const rec=S.history.find(r=>r.id===id);
@@ -2089,6 +2111,24 @@ function doEditHist(id){
   show("count");
 }
 function saveToHistory(){
+  /* Sin sesión (o sin candado disponible) el guardado es igual que
+     siempre y sincrónico: así nada de lo que ya funciona cambia. Con
+     sesión, primero se verifica el candado en la nube. */
+  if(!syncUser||!sbReady()||lockUnsupported) return saveToHistoryNow();
+  return saveToHistoryLocked();
+}
+async function saveToHistoryLocked(){
+  if(!S.draft) return;
+  const hdr=S.draft.header||{};
+  const v=await lockVerifyBeforeSave(hdr.sucursal||syncBranch(),hdr.fecha||isoDate(new Date()));
+  if(!v.ok){
+    showInfoModal("Inventario en edición",(v.holder||"Otra persona")+" lo está editando ahora mismo, así que no se guardó encima. Espera a que termine y vuelve a intentar.");
+    return;
+  }
+  saveToHistoryNow();
+  lockRelease();
+}
+function saveToHistoryNow(){
   if(!S.draft) return;
   const rec=JSON.parse(JSON.stringify(S.draft));
   const editId=rec._editId||null;
@@ -2321,7 +2361,7 @@ function renderHistory(){
       const f1=fechaLarga(hdr.fecha);
       const h12=hora12(hdr.hora);
       const quien=hdr.hechoPor||rec._by||"";
-      h+='<div class="hist-item"><b>'+esc(f1)+(h12?' · '+esc(h12):'')+'</b><br>'
+      h+='<div class="hist-item" data-hist-id="'+rec.id+'"><b>'+esc(f1)+(h12?' · '+esc(h12):'')+'</b><br>'
         +'<span class="muted">'+esc(hdr.sucursal||"Sin sucursal")+' · '+counted+' productos con inventario</span>'
         +(quien?'<br><span class="muted">Realizado por '+esc(quien)+'</span>':'')
         +'<div class="row" style="margin-top:8px"><button class="btn small primary" data-view-hist="'+rec.id+'">Ver hoja</button>'
@@ -2337,8 +2377,27 @@ function renderHistory(){
     editHist(b.dataset.editHist);
   }));
   el.querySelectorAll("[data-del-hist]").forEach(b=>b.addEventListener("click",()=>{
-    showConfirmModal("Borrar inventario","¿Borrar este inventario guardado?",()=>{ S.history=S.history.filter(r=>r.id!==b.dataset.delHist); save(); renderHistory(); toast("Inventario borrado"); syncDeleteRecord(b.dataset.delHist); });
+    deleteHistGuarded(b.dataset.delHist);
   }));
+  refreshHistoryLocks();
+}
+/* Borrar con candado: si otra persona está editando ese inventario,
+   no se puede borrar (al guardar lo resucitaría con otro id). Sin
+   sesión (o sin candado disponible) se pregunta igual que siempre. */
+function deleteHistGuarded(id){
+  const rec=S.history.find(r=>r.id===id);
+  if(!rec) return;
+  if(!syncUser||!sbReady()||lockUnsupported){ confirmDeleteHist(id); return; }
+  lockCheckOther((rec.header&&rec.header.sucursal)||syncBranch(),(rec.header&&rec.header.fecha)||"").then(holder=>{
+    if(holder){
+      showInfoModal("Inventario en edición",(holder||"Otra persona")+" lo está editando ahora mismo, así que no se puede borrar. Espera a que termine y lo guarde.");
+      return;
+    }
+    confirmDeleteHist(id);
+  });
+}
+function confirmDeleteHist(id){
+  showConfirmModal("Borrar inventario","¿Borrar este inventario guardado?",()=>{ S.history=S.history.filter(r=>r.id!==id); save(); renderHistory(); toast("Inventario borrado"); syncDeleteRecord(id); });
 }
 
 /* ============ Compartir / importar configuración ============ */
@@ -3264,6 +3323,12 @@ function syncSubscribe(){
           const before=S.history.length;
           S.history=S.history.filter(r=>r.id!==id);
           if(S.history.length!==before){ save(); if(ui.view==="history") renderHistory(); }
+          /* Si yo estaba editando justo ese inventario, avisar: si lo
+             guardo, quedará como un inventario nuevo (el borrado no se
+             puede deshacer desde aquí). */
+          if(S.draft&&S.draft._editId===id){
+            showInfoModal("Inventario borrado","Otra persona borró este inventario mientras lo editabas. Si lo guardas, quedará como un inventario nuevo.");
+          }
         }
         return;
       }
@@ -3279,6 +3344,9 @@ function syncSubscribe(){
         const remoteTs=Date.parse(row.updated_at)||0;
         if(remoteTs>num(S.cfgTs)&&stableStr(row.config)!==stableStr(S.cfg)) applyRemoteConfig(row);
       }
+    })
+    .on("postgres_changes",{event:"*",schema:"public",table:"inventory_locks"},payload=>{
+      lockOnRemoteEvent(payload);
     })
     .subscribe();
 }
@@ -3326,6 +3394,7 @@ async function syncSignIn(userRaw,pass,btn){
   finally{ if(btn){ btn.disabled=false; btn.textContent="Iniciar sesión"; } }
 }
 async function syncSignOut(){
+  lockRelease();
   try{ await sb().auth.signOut(); }catch(e){}
   syncUser=null; syncBusy=false; syncUnsubscribe();
   syncProfile=null; saveSyncProfile();
@@ -3424,6 +3493,9 @@ window.addEventListener("online",()=>{ if(syncUser) syncReconcile(); });
 setInterval(()=>{ checkLoginDay(); },60000);
 document.addEventListener("visibilitychange",()=>{ if(!document.hidden) checkLoginDay(); });
 window.addEventListener("beforeunload",e=>{ if(cfgChanged()){ e.preventDefault(); e.returnValue=""; } });
+/* Al cerrar la app se intenta soltar el candado (mejor esfuerzo: si no
+   alcanza a llegar, vence solo a los 3 min sin heartbeat). */
+window.addEventListener("beforeunload",()=>{ lockRelease(); });
 
 /* Mini guía para quien usa la app por primera vez: 4 pasos cortos que
    aparecen la primera vez que se abre la pantalla de nuevo inventario
@@ -3487,11 +3559,222 @@ function showDraftResume(){
     show("count");
   });
   document.getElementById("draft-discard-btn").addEventListener("click",()=>{
-    showConfirmModal("Descartar borrador","¿Descartar el borrador? Se perderá el conteo sin guardar.",()=>{ S.draft=null; save(); d.remove(); show("count"); });
+    showConfirmModal("Descartar borrador","¿Descartar el borrador? Se perderá el conteo sin guardar.",()=>{ S.draft=null; save(); lockRelease(); d.remove(); show("count"); });
   });
 }
+/* ============ Candado de edición simultánea ============
+   Un candado por (sucursal, fecha): mientras alguien cuenta o edita el
+   inventario de ese día, nadie más de la sucursal puede abrirlo ni
+   borrarlo. Vive en Supabase (tabla inventory_locks) para que funcione
+   entre dos teléfonos; si la tabla no existe todavía (falta correr el
+   SQL) o no hay sesión o falla la red, la app sigue como siempre, sin
+   bloquear a nadie: el candado nunca estorba por un fallo técnico.
+   - holder: nombre libre de quien cuenta (hechoPor). Dos personas con
+     el mismo nombre se ven como la misma: es una limitación conocida.
+   - token: identificador del teléfono (uno por dispositivo, guardado en
+     localStorage). Es lo que distingue "mi candado" del de otro teléfono,
+     aunque se llamen igual.
+   - heartbeat cada 30 s y expiración a los 3 min sin heartbeat: si la
+     app se cierra o se cae a mitad del conteo, el candado se suelta solo.
+   - Al guardar, descartar o cerrar sesión, el candado se libera. */
+const LOCK_TABLE="inventory_locks";
+const LOCK_HEARTBEAT_MS=30000;
+const LOCK_STALE_MS=180000;
+const LOCK_TOKEN_LS="quesihelper_lock_token";
+const LOCK_LS="quesihelper_lock";
+let myLock=null,lockTimer=null,lockUnsupported=false,lockBeatBound=false;
+function lockToken(){
+  try{
+    let t=localStorage.getItem(LOCK_TOKEN_LS);
+    if(!t){ t="tok-"+Date.now().toString(36)+"-"+Math.random().toString(36).slice(2,10); localStorage.setItem(LOCK_TOKEN_LS,t); }
+    return t;
+  }catch(e){ return "tok-mem-"+Math.random().toString(36).slice(2,10); }
+}
+function lockHolderName(){ return ((S.draft&&S.draft.header&&S.draft.header.hechoPor)||S.prefs.hechoPor||syncName()||syncUserLabel()||"").trim(); }
+function lockFresh(row){ if(!row||!row.updated_at) return false; return (Date.now()-Date.parse(row.updated_at))<LOCK_STALE_MS; }
+function lockIsMine(row){ return !!row&&row.token===lockToken(); }
+function lockTableMissing(e){
+  if(!e) return false;
+  const code=e.code||"";
+  if(code==="42P01"||code==="PGRST205") return true;
+  const m=String(e.message||"");
+  return /does not exist/i.test(m)&&/inventory_locks/i.test(m);
+}
+function lockStore(){ try{ if(myLock) localStorage.setItem(LOCK_LS,JSON.stringify(myLock)); else localStorage.removeItem(LOCK_LS); }catch(e){} }
+function lockState(){ return {myLock:myLock,unsupported:lockUnsupported}; }
+async function lockRead(branch,fecha){
+  if(!sbReady()||!syncUser||lockUnsupported||!branch||!fecha) return null;
+  try{
+    const {data,error}=await sb().from(LOCK_TABLE).select("*").eq("branch",branch).eq("fecha",fecha).maybeSingle();
+    if(error) throw error;
+    return data||null;
+  }catch(e){
+    if(lockTableMissing(e)){ lockUnsupported=true; console.warn("candado: falta la tabla inventory_locks (corre el SQL)"); }
+    else console.warn("candado: no se pudo leer",e);
+    return null;
+  }
+}
+/* Toma el candado. Devuelve {ok:true} o {ok:false, holder}. Si no hay
+   sesión, no cargó Supabase, falta la tabla o falla la red, devuelve
+   ok (la app sigue como antes, sin candado). */
+async function lockAcquire(branch,fecha,holder){
+  branch=(branch||"").trim(); fecha=(fecha||"").trim();
+  if(!branch||!fecha) return {ok:true};
+  if(myLock&&myLock.branch===branch&&myLock.fecha===fecha) return {ok:true};
+  if(!sbReady()||!syncUser||lockUnsupported) return {ok:true};
+  try{
+    const row=await lockRead(branch,fecha);
+    if(row&&lockFresh(row)&&!lockIsMine(row)) return {ok:false,holder:row.holder||"Otra persona"};
+    const now=new Date().toISOString();
+    const {error}=await sb().from(LOCK_TABLE).upsert({branch:branch,fecha:fecha,holder:holder||"Alguien",token:lockToken(),updated_at:now},{onConflict:"branch,fecha"});
+    if(error) throw error;
+    /* Releer para cerrar la carrera: si dos teléfonos tomaron el
+       candado al mismo tiempo, solo el último queda, y el otro lo ve. */
+    const check=await lockRead(branch,fecha);
+    if(check&&!lockIsMine(check)) return {ok:false,holder:check.holder||"Otra persona"};
+    myLock={branch:branch,fecha:fecha}; lockStore(); lockStartHeartbeat();
+    return {ok:true};
+  }catch(e){
+    if(lockTableMissing(e)) lockUnsupported=true;
+    console.warn("candado: no se pudo tomar",e);
+    return {ok:true};
+  }
+}
+async function lockRelease(){
+  const lk=myLock; lockStopHeartbeat(); myLock=null; lockStore();
+  if(!lk||!syncUser||!sbReady()||lockUnsupported) return;
+  try{ await sb().from(LOCK_TABLE).delete().eq("branch",lk.branch).eq("fecha",lk.fecha).eq("token",lockToken()); }catch(e){ console.warn("candado: no se pudo soltar",e); }
+}
+function lockStartHeartbeat(){
+  lockStopHeartbeat();
+  lockTimer=setInterval(()=>{ lockHeartbeat(); },LOCK_HEARTBEAT_MS);
+  if(!lockBeatBound){
+    lockBeatBound=true;
+    document.addEventListener("visibilitychange",()=>{ if(!document.hidden) lockHeartbeat(); });
+  }
+}
+function lockStopHeartbeat(){ if(lockTimer){ clearInterval(lockTimer); lockTimer=null; } }
+async function lockHeartbeat(){
+  if(!myLock||!syncUser||!sbReady()||lockUnsupported) return;
+  try{
+    const {data,error}=await sb().from(LOCK_TABLE).update({updated_at:new Date().toISOString()}).eq("branch",myLock.branch).eq("fecha",myLock.fecha).eq("token",lockToken());
+    if(error) throw error;
+    /* La actualización no tocó ninguna fila: el candado ya no es mío
+       (alguien lo tomó tras vencer). Avisar una vez, sin bloquear. */
+    if(!data||!data.length){
+      lockStopHeartbeat(); myLock=null; lockStore();
+      toast("El candado de este inventario se perdió — otra persona puede estar editándolo");
+    }
+  }catch(e){ console.warn("candado: heartbeat",e); }
+}
+/* ¿Otra persona tiene el candado de (sucursal, fecha)? Devuelve su
+   nombre o null. Null también cuando no hay candado, venció, es mío,
+   o el candado no está disponible (sin sesión, sin tabla, sin red). */
+async function lockCheckOther(branch,fecha){
+  const row=await lockRead(branch,fecha);
+  if(row&&lockFresh(row)&&!lockIsMine(row)) return row.holder||"Otra persona";
+  return null;
+}
+/* Verificación antes de guardar: si otra persona tomó el candado
+   mientras yo editaba, no guardar encima de ella. */
+async function lockVerifyBeforeSave(branch,fecha){
+  if(!syncUser||!sbReady()||lockUnsupported) return {ok:true};
+  const holder=await lockCheckOther(branch,fecha);
+  if(holder) return {ok:false,holder:holder};
+  return {ok:true};
+}
+/* Aviso en vivo cuando otra persona toma el candado del inventario
+   que yo estoy contando (llega por la suscripción realtime). */
+function lockOnRemoteEvent(payload){
+  try{
+    const row=payload&&payload.new;
+    if(!row||row.branch!==syncBranch()) return;
+    if(!S.draft) return;
+    const f=S.draft.header&&S.draft.header.fecha;
+    if(!f||row.fecha!==f) return;
+    if(row.token===lockToken()) return;
+    if(!lockFresh(row)) return;
+    toast((row.holder||"Otra persona")+" empezó a editar el inventario de hoy");
+  }catch(e){}
+}
+/* Indicador discreto en la pantalla de conteo mientras yo tengo el candado. */
+function lockBadgeHtml(){
+  if(!myLock||!S.draft) return "";
+  const f=S.draft.header&&S.draft.header.fecha;
+  if(!f||myLock.fecha!==f) return "";
+  return ' · <span class="lock-on">🔒 Candado activo</span>';
+}
+/* Al volver a abrir la app con un borrador a medias, el candado de ese
+   borrador sigue siendo mío (mismo teléfono, mismo token): se recupera
+   y el heartbeat sigue. Sin borrador, no hay nada que retomar. */
+function lockRestore(){
+  try{
+    const raw=localStorage.getItem(LOCK_LS);
+    if(!raw) return;
+    const lk=JSON.parse(raw);
+    if(!lk||!lk.branch||!lk.fecha) return;
+    if(S.draft&&S.draft.header&&S.draft.header.fecha===lk.fecha){ myLock=lk; lockStartHeartbeat(); }
+    else localStorage.removeItem(LOCK_LS);
+  }catch(e){}
+}
+/* ¿A quién le pertenece el candado de cada inventario guardado? Para
+   mostrar "🔒 X lo está editando" en el historial sin volver a dibujarlo. */
+async function refreshHistoryLocks(){
+  if(!syncUser||!sbReady()||lockUnsupported||!S.history.length) return;
+  try{
+    const {data,error}=await sb().from(LOCK_TABLE).select("*").eq("branch",syncBranch());
+    if(error) throw error;
+    const byFecha={};
+    (data||[]).forEach(r=>{ if(r&&lockFresh(r)&&!lockIsMine(r)) byFecha[r.fecha]=r.holder||"Otra persona"; });
+    S.history.forEach(rec=>{
+      const f=rec.header&&rec.header.fecha;
+      const holder=f&&byFecha[f];
+      const item=document.querySelector('[data-hist-id="'+rec.id+'"]');
+      if(!item) return;
+      let b=item.querySelector(".lock-badge");
+      if(holder){
+        if(!b){ b=document.createElement("span"); b.className="lock-badge"; item.insertBefore(b,item.querySelector(".row")||null); }
+        b.textContent="🔒 "+holder+" lo está editando";
+      } else if(b) b.remove();
+    });
+  }catch(e){
+    if(lockTableMissing(e)) lockUnsupported=true;
+  }
+}
+/* Empezar un inventario nuevo: toma el candado de (sucursal, fecha).
+   Si otra persona está contando el inventario de hoy, no deja empezar.
+   Nota: si el inventario de hoy ya está GUARDADO (candado libre), sí
+   se puede empezar otro: el candado cubre dos personas contando a la
+   vez, no impide un segundo conteo del día después de guardar. */
+function startNewInventory(suc,tur,hp,fecha,hora){
+  startNewInventoryLocked(suc,tur,hp,fecha,hora);
+}
+/* Sin sesión (o sin candado disponible) el borrador se crea igual que
+   siempre y en el momento; con sesión, primero se toma el candado. */
+function startNewInventoryLocked(suc,tur,hp,fecha,hora){
+  if(!syncUser||!sbReady()||lockUnsupported){ createNewDraft(suc,tur,hp,fecha,hora); return; }
+  lockAcquire(suc,fecha,hp).then(lk=>{
+    if(!lk.ok){
+      showInfoModal("Inventario en edición",(lk.holder||"Otra persona")+" lo está editando ahora mismo. Espera a que termine y lo guarde.");
+      return;
+    }
+    createNewDraft(suc,tur,hp,fecha,hora);
+  });
+}
+function createNewDraft(suc,tur,hp,fecha,hora){
+  S.draft=newDraft();
+  S.draft.header.sucursal=suc;
+  S.draft.header.turno=tur;
+  S.draft.header.hechoPor=hp;
+  S.draft.header.fecha=fecha;
+  S.draft.header.hora=hora;
+  ui.part=1; save(); renderCount(); stepAnim();
+  stepTransition(1);
+}
+
 /* ============ Inicio ============ */
 load();
+lockRestore();
 applyFontSize();
 show("count");
 showDraftResume();
@@ -3509,4 +3792,4 @@ document.getElementById("btn-gate-eye").addEventListener("click",()=>{
   });
 });
 initSync();
-window.QH={get S(){return S;},scrollPos,PRODUCTS,SECTIONS,FLAVORS,flavorsOf,RECIPES,DEFAULT_RECIPES,EXPLOSION_PRODUCTS,partTotal,invTotal,difOf,fmt,defaultCfg,sheetText,show,renderCount,renderSheet,renderHistory,renderConfig,flavorTotal,flavorPartTotal,flavorCellValue,tortillaPerBox,boxesPartTotal,partHasFlavors,bagTypesOf,boxesFlavorPart,partialFlavorPart,partialsOfTypePart,vaciasPart,vaciasTotal,printSheetHtml,renderPrintSheet,exportCfgText,importCfg,shareCfg,cleanCfg,cleanRecipes,recipesOf,explosionTotals,explosionOf,explosionBreakdown,sectionStops,nearestStop,updateThumb,maxScroll,b64encode,b64decode,compatCfg,compatDraftCanelo,normText,applyCfgSearch,hasCapPrintSheet,printSheetNative,FONT_SIZES,applyFontSize,updateCountHeadTop,editHist,draftHasData,migrateCaneloRecord,sbReady,syncStatusText,syncSectionHtml,mergeRemoteRows,syncReconcile,syncPushRecord,syncDeleteRecord,syncSignIn,syncSignOut,initSync,saveToHistory,stableStr,touchCfg,syncPushConfig,syncPullConfig,applyRemoteConfig,syncEmailFromUser,syncUserLabel,syncFetchProfile,applyProfileBranch,withTimeout,fechaLarga,hora12,applyRecipeSearch,applyResumenSearch,exportExcel,exportPdf,showStepOverlay,stepTransition,showDraftResume,migrateNoChicaRecord,compatNoChica,showGuide,closeGuide};
+window.QH={get S(){return S;},scrollPos,PRODUCTS,SECTIONS,FLAVORS,flavorsOf,RECIPES,DEFAULT_RECIPES,EXPLOSION_PRODUCTS,partTotal,invTotal,difOf,fmt,defaultCfg,sheetText,show,renderCount,renderSheet,renderHistory,renderConfig,flavorTotal,flavorPartTotal,flavorCellValue,tortillaPerBox,boxesPartTotal,partHasFlavors,bagTypesOf,boxesFlavorPart,partialFlavorPart,partialsOfTypePart,vaciasPart,vaciasTotal,printSheetHtml,renderPrintSheet,exportCfgText,importCfg,shareCfg,cleanCfg,cleanRecipes,recipesOf,explosionTotals,explosionOf,explosionBreakdown,sectionStops,nearestStop,updateThumb,maxScroll,b64encode,b64decode,compatCfg,compatDraftCanelo,normText,applyCfgSearch,hasCapPrintSheet,printSheetNative,FONT_SIZES,applyFontSize,updateCountHeadTop,editHist,draftHasData,migrateCaneloRecord,sbReady,syncStatusText,syncSectionHtml,mergeRemoteRows,syncReconcile,syncPushRecord,syncDeleteRecord,syncSignIn,syncSignOut,initSync,saveToHistory,stableStr,touchCfg,syncPushConfig,syncPullConfig,applyRemoteConfig,syncEmailFromUser,syncUserLabel,syncFetchProfile,applyProfileBranch,withTimeout,fechaLarga,hora12,applyRecipeSearch,applyResumenSearch,exportExcel,exportPdf,showStepOverlay,stepTransition,showDraftResume,migrateNoChicaRecord,compatNoChica,showGuide,closeGuide,showInfoModal,lockAcquire,lockCheckOther,lockRelease,lockVerifyBeforeSave,lockOnRemoteEvent,lockState,lockHeartbeat,refreshHistoryLocks,startEditHist,startNewInventory,deleteHistGuarded,saveToHistoryNow};
