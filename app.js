@@ -764,7 +764,7 @@ function defaultCfg(){
    tamaño de letra (preferencia solo de pantalla, por dispositivo). No son
    parte de la configuración de productos: no se comparten con el texto
    QUESIHELPER-CONFIG:. */
-let S={cfg:defaultCfg(),history:[],draft:null,prefs:{sucursal:"",turno:"1 y 2",fontSize:"normal",hechoPor:""}};
+let S={cfg:defaultCfg(),history:[],draft:null,prefs:{sucursal:"",turno:"1 y 2",fontSize:"normal",hechoPor:"",guideSeen:0}};
 let ui={view:"count",part:1,histId:null,cfgTab:"general",cfgSearch:"",cfgRecipeSearch:"",resumenSearch:""};
 function load(){
   try{
@@ -776,7 +776,7 @@ function load(){
         if(d.cfgTs) S.cfgTs=d.cfgTs;
         if(Array.isArray(d.history)) S.history=d.history;
         if(d.draft) S.draft=d.draft;
-        if(d.prefs){ S.prefs.sucursal=d.prefs.sucursal||""; S.prefs.turno=d.prefs.turno||"1 y 2"; S.prefs.hechoPor=d.prefs.hechoPor||""; const fs=["chico","normal","grande","muygrande"]; S.prefs.fontSize=fs.includes(d.prefs.fontSize)?d.prefs.fontSize:"normal"; }
+        if(d.prefs){ S.prefs.sucursal=d.prefs.sucursal||""; S.prefs.turno=d.prefs.turno||"1 y 2"; S.prefs.hechoPor=d.prefs.hechoPor||""; const fs=["chico","normal","grande","muygrande"]; S.prefs.fontSize=fs.includes(d.prefs.fontSize)?d.prefs.fontSize:"normal"; S.prefs.guideSeen=d.prefs.guideSeen?1:0; }
       }
     }
   }catch(e){}
@@ -3302,7 +3302,10 @@ async function syncSignOut(){
   // Limpiar datos del usuario anterior para que no se mezclen con el nuevo
   try{
     S.history=[]; S.draft=null; S.cfg=defaultCfg(); S.cfgTs=0;
-    S.prefs={sucursal:"",turno:"Matutino",hechoPor:""};
+    /* La guía ya vista y el tamaño de letra son del teléfono, no del
+       usuario: se conservan para que no vuelva a salir la guía ni se
+       pierda el tamaño al cerrar sesión (también pasa a las 3 am). */
+    S.prefs={sucursal:"",turno:"Matutino",hechoPor:"",guideSeen:S.prefs.guideSeen||0,fontSize:S.prefs.fontSize||"normal"};
     ui.histId=null; ui.view="count"; ui.part=0;
     localStorage.removeItem("quesihelper.history");
     localStorage.removeItem("quesihelper.draft");
