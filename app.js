@@ -3386,6 +3386,7 @@ async function syncSignIn(userRaw,pass,btn){
        no deje al usuario atorado en "Un momento…". */
     hideLoginGate();
     toast("Sesión iniciada — sincronizando");
+    showDraftResume();
     renderConfig();
     syncEnsureProfileRow().catch(()=>{});
     syncReconcile().catch(()=>{});
@@ -3393,29 +3394,33 @@ async function syncSignIn(userRaw,pass,btn){
   }catch(e){ const m="Usuario o contraseña incorrectos. Intenta de nuevo."; toast(m); const gs=document.getElementById("gate-status"); if(gs){gs.textContent=m;gs.style.color="#F54C1C";} }
   finally{ if(btn){ btn.disabled=false; btn.textContent="Iniciar sesión"; } }
 }
-async function syncSignOut(){
+async function syncSignOut(keepDraft){
   lockRelease();
   try{ await sb().auth.signOut(); }catch(e){}
   syncUser=null; syncBusy=false; syncUnsubscribe();
   syncProfile=null; saveSyncProfile();
   syncStatus="off";
-  // Limpiar datos del usuario anterior para que no se mezclen con el nuevo
+  // Limpiar datos del usuario anterior para que no se mezclen con el nuevo.
+  // Excepción: cuando la sesión solo venció por el cambio de día (3 am),
+  // el borrador sin guardar se conserva para reanudarlo al volver a entrar;
+  // el aviso de borrador sale ya después de iniciar sesión.
   try{
-    S.history=[]; S.draft=null; S.cfg=defaultCfg(); S.cfgTs=0;
+    const draftGuardado=keepDraft?S.draft:null;
+    S.history=[]; S.draft=draftGuardado; S.cfg=defaultCfg(); S.cfgTs=0;
     /* La guía ya vista y el tamaño de letra son del teléfono, no del
        usuario: se conservan para que no vuelva a salir la guía ni se
        pierda el tamaño al cerrar sesión (también pasa a las 3 am). */
     S.prefs={sucursal:"",turno:"Matutino",hechoPor:"",guideSeen:S.prefs.guideSeen||0,fontSize:S.prefs.fontSize||"normal"};
     ui.histId=null; ui.view="count"; ui.part=0;
     localStorage.removeItem("quesihelper.history");
-    localStorage.removeItem("quesihelper.draft");
+    if(!keepDraft) localStorage.removeItem("quesihelper.draft");
     localStorage.removeItem("quesihelper.cfg");
     localStorage.removeItem("quesihelper.cfgTs");
     localStorage.removeItem("quesihelper.prefs");
     localStorage.removeItem(LOGIN_DAY_LS);
     save();
   }catch(e){}
-  toast("Sesión cerrada");
+  toast(keepDraft?"La sesión venció — inicia sesión de nuevo":"Sesión cerrada");
   renderConfig();
   showLoginGate();
 }
@@ -3448,6 +3453,10 @@ async function syncFetchProfile(){
    internet), no se puede iniciar sesión y la app sigue en modo local. */
 function showLoginGate(){
   if(!sbReady()) return;
+  /* El aviso de borrador guardado nunca va encima del inicio de sesión:
+     sale ya que la persona entró. */
+  const dm=document.getElementById("draft-resume");
+  if(dm) dm.remove();
   const g=document.getElementById("login-gate");
   if(g) g.hidden=false;
 }
@@ -3462,7 +3471,7 @@ function gateSignIn(){
 }
 async function initSync(){
   syncLoadProfile();
-  if(!sbReady()){ syncStatus="off"; return; }
+  if(!sbReady()){ syncStatus="off"; showDraftResume(); return; }
   try{
     const client=sb();
     client.auth.onAuthStateChange((event)=>{
@@ -3475,17 +3484,18 @@ async function initSync(){
     const {data}=await client.auth.getSession();
     if(data&&data.session&&data.session.user){
       syncUser=data.session.user;
-      if(loginDayExpired()){ await syncSignOut(); return; }
+      if(loginDayExpired()){ await syncSignOut(true); return; }
       const {data:prof}=await client.from("profiles").select("*").eq("id",syncUser.id).maybeSingle();
       if(prof){ syncProfile={id:prof.id,email:prof.email,name:prof.name,branch:prof.branch}; saveSyncProfile(); applyProfileBranch(prof.branch); }
       else if(syncProfile&&!syncProfile.id){ syncProfile.id=syncUser.id; saveSyncProfile(); }
       await syncEnsureProfileRow();
       await syncReconcile();
       syncSubscribe();
+      showDraftResume();
     } else {
       showLoginGate();
     }
-  }catch(e){ syncStatus="offline"; console.warn("initSync",e); }
+  }catch(e){ syncStatus="offline"; console.warn("initSync",e); showDraftResume(); }
 }
 window.addEventListener("online",()=>{ if(syncUser) syncReconcile(); });
 /* La sesión solo vale por el día (de 3 am a 3 am): se revisa cada minuto
@@ -3540,9 +3550,16 @@ function showGuide(step){
 }
 function showDraftResume(){
   if(!S.draft||!draftHasData(S.draft)||S.draft._editId) return;
+  /* Nunca antes de iniciar sesión: si la pantalla de acceso está visible,
+     el aviso espera a que la persona entre. */
+  const gate=document.getElementById("login-gate");
+  if(gate&&!gate.hidden) return;
+  const hdr=S.draft.header||{};
+  /* Si entró otra sucursal, el borrador de la anterior no se ofrece. */
+  const branch=(syncProfile&&syncProfile.branch)||"";
+  if(branch&&hdr.sucursal&&normText(branch)!==normText(hdr.sucursal)) return;
   const old=document.getElementById("draft-resume");
   if(old) old.remove();
-  const hdr=S.draft.header||{};
   const fecha=fechaLarga(hdr.fecha||"");
   const hora=hora12(hdr.hora||"");
   const info=(fecha||"")+(hora?(" · "+hora):"")+(hdr.sucursal?(" · "+hdr.sucursal):"")+(hdr.hechoPor?(" · por "+hdr.hechoPor):"");
@@ -3554,6 +3571,7 @@ function showDraftResume(){
   d.innerHTML='<div class="modal"><h3>Borrador guardado</h3><p class="muted">Quedó guardado un borrador del inventario de <b>'+esc(info)+'</b>'+(partName?(' (paso: '+esc(partName)+')'):'')+'.</p><p class="muted">¿Quieres reanudarlo o descartarlo?</p><button class="btn primary" id="draft-resume-btn">Reanudar</button><button class="btn secondary" id="draft-discard-btn">Descartar borrador</button></div>';
   document.body.appendChild(d);
   document.getElementById("draft-resume-btn").addEventListener("click",()=>{
+    if(!S.draft){ d.remove(); return; }
     ui.part=S.draft._part||1;
     d.remove();
     show("count");
@@ -3777,7 +3795,8 @@ load();
 lockRestore();
 applyFontSize();
 show("count");
-showDraftResume();
+/* El aviso de borrador guardado lo muestra initSync ya con sesión válida
+   (o al iniciar sesión), nunca antes de la pantalla de acceso. */
 document.getElementById("btn-gate-login").addEventListener("click",gateSignIn);
 document.getElementById("btn-gate-eye").addEventListener("click",()=>{
   const pi=document.getElementById("gate-pass");
