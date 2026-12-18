@@ -764,7 +764,7 @@ function defaultCfg(){
    tamaño de letra (preferencia solo de pantalla, por dispositivo). No son
    parte de la configuración de productos: no se comparten con el texto
    QUESIHELPER-CONFIG:. */
-let S={cfg:defaultCfg(),history:[],draft:null,prefs:{sucursal:"",turno:"1 y 2",fontSize:"normal",hechoPor:"",guideSeen:0}};
+let S={cfg:defaultCfg(),cfgTs:0,cfgDirty:false,cfgPending:false,cfgBaseTs:0,cfgPendingBase:null,history:[],draft:null,prefs:{sucursal:"",turno:"1 y 2",fontSize:"normal",hechoPor:"",guideSeen:0}};
 let ui={view:"count",part:1,histId:null,cfgTab:"general",cfgSearch:"",cfgRecipeSearch:"",resumenSearch:""};
 function load(){
   try{
@@ -774,6 +774,10 @@ function load(){
       if(d&&typeof d==="object"){
         if(d.cfg) S.cfg=Object.assign(defaultCfg(),d.cfg);
         if(d.cfgTs) S.cfgTs=d.cfgTs;
+        S.cfgDirty=!!d.cfgDirty;
+        S.cfgPending=!!d.cfgPending;
+        if(d.cfgBaseTs) S.cfgBaseTs=d.cfgBaseTs;
+        if(d.cfgPendingBase) S.cfgPendingBase=d.cfgPendingBase;
         if(Array.isArray(d.history)) S.history=d.history;
         if(d.draft) S.draft=d.draft;
         if(d.prefs){ S.prefs.sucursal=d.prefs.sucursal||""; S.prefs.turno=d.prefs.turno||"1 y 2"; S.prefs.hechoPor=d.prefs.hechoPor||""; const fs=["chico","normal","grande","muygrande"]; S.prefs.fontSize=fs.includes(d.prefs.fontSize)?d.prefs.fontSize:"normal"; S.prefs.guideSeen=d.prefs.guideSeen?1:0; }
@@ -2627,9 +2631,17 @@ function showCfgConfirm(onSave,onDiscard){
 function confirmCfgExit(onProceed){
   if(ui.view!=="config" || !cfgChanged()){ onProceed(); return; }
   showCfgConfirm(()=>{
-    cfgBaseline=JSON.stringify(S.cfg); save(); toast("Configuración guardada"); onProceed();
+    /* Guardar: el cambio queda pendiente de subir y se intenta subir ya;
+       si no hay conexión, se sube solo al volver a entrar o reconectar. */
+    commitCfg().then(res=>{
+      if(res&&res.ok) toast(res.merged?"Configuración guardada y combinada con la de tu sucursal":"Configuración guardada y subida");
+      else toast("Configuración guardada en este teléfono; se subirá cuando haya conexión");
+    });
+    onProceed();
   },()=>{
-    S.cfg=JSON.parse(cfgBaseline); save(); toast("Cambios descartados"); onProceed();
+    /* Descartar cancela de verdad: nada se subió mientras se editaba. */
+    S.cfg=JSON.parse(cfgBaseline); S.cfgDirty=false; save(); toast("Cambios descartados"); onProceed();
+    syncPullConfig();
   });
 }
 
@@ -2979,7 +2991,7 @@ function renderPrintSheet(rec){
 const SUPABASE_URL="https://edbkdmyiydnscvkenplp.supabase.co";
 const SUPABASE_KEY="sb_publishable_B96vKWPFFVNNc6J5WTJbHQ_h-MaMjLR";
 const SYNC_LS="quesihelper_sync";
-let syncClient=null,syncUser=null,syncProfile=null,syncChannel=null,syncSubBranch="",syncStatus="off",syncBusy=false,cfgPushTimer=null;
+let syncClient=null,syncUser=null,syncProfile=null,syncChannel=null,syncSubBranch="",syncStatus="off",syncBusy=false;
 function sbReady(){ return !!(window.supabase&&window.supabase.createClient); }
 function sb(){
   if(!syncClient&&sbReady()){
@@ -3175,11 +3187,18 @@ async function syncDeleteRecord(id){
   }catch(e){ console.warn("sync delete",e); }
 }
 /* Configuración compartida por sucursal (Inventario + Explosión): vive en
-   la tabla branch_configs (una fila por sucursal). Local-first con
-   "último en cambiar gana": S.cfgTs marca cuándo cambió la configuración
-   local; al sincronizar se baja la de la nube si es más nueva que el
-   último cambio local, y se sube la local si es más nueva que la de la
-   nube. stableStr compara sin importar el orden de las llaves (JSONB no
+   la tabla branch_configs (una fila por sucursal).
+   - Mientras se edita NO se sube nada: touchCfg solo guarda en el teléfono
+     y marca cfgDirty. La subida ocurre al darle Guardar (commitCfg).
+   - Al guardar, el cambio queda cfgPending hasta confirmar que subió; si
+     no hay conexión o vence la sesión, el pendiente se conserva y se
+     reintenta al volver a entrar o reconectar.
+   - cfgBaseTs es la versión de la nube sobre la que se basó la local. Si
+     al subir la nube trae una versión más nueva (otro teléfono), no se
+     pisa: se combinan los insumos que este teléfono cambió desde su base
+     (cfgPendingBase) sobre la configuración de la nube.
+   - Descartar restaura la base y no sube nada.
+   stableStr compara sin importar el orden de las llaves (JSONB no
    lo conserva). */
 function stableStr(v){
   if(v===null||typeof v!=="object") return JSON.stringify(v);
@@ -3187,19 +3206,55 @@ function stableStr(v){
   return "{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+stableStr(v[k])).join(",")+"}";
 }
 function touchCfg(){
-  S.cfgTs=Date.now();
+  S.cfgDirty=true;
   save();
-  scheduleCfgPush();
 }
-function scheduleCfgPush(){
-  if(cfgPushTimer) clearTimeout(cfgPushTimer);
-  cfgPushTimer=setTimeout(()=>{ if(syncUser) syncPushConfig(); },1500);
+/* Guardar configuración: marca el cambio como pendiente de subir y lo
+   intenta subir ya. Devuelve {ok, merged}. */
+async function commitCfg(){
+  S.cfgPendingBase=cfgBaseline;
+  S.cfgPending=true;
+  S.cfgDirty=false;
+  cfgBaseline=JSON.stringify(S.cfg);
+  save();
+  return pushCfgChecked();
 }
-async function syncPushConfig(){
-  if(!syncUser) return false;
+/* Combina sobre la configuración de la nube los insumos (y recetas) que
+   este teléfono cambió respecto a su base. */
+function mergeCfg(remoteCfg,localCfg,baseCfg){
+  const merged=JSON.parse(JSON.stringify(remoteCfg||{}));
+  const base=baseCfg||{};
+  Object.keys(localCfg||{}).forEach(k=>{
+    if(k==="recipes"){
+      merged.recipes=merged.recipes||{};
+      const baseRecipes=base.recipes||{};
+      Object.keys(localCfg.recipes||{}).forEach(rk=>{
+        if(stableStr(localCfg.recipes[rk])!==stableStr(baseRecipes[rk])) merged.recipes[rk]=JSON.parse(JSON.stringify(localCfg.recipes[rk]));
+      });
+    } else if(stableStr(localCfg[k])!==stableStr(base[k])){
+      merged[k]=JSON.parse(JSON.stringify(localCfg[k]));
+    }
+  });
+  return merged;
+}
+async function pushCfgChecked(){
+  if(!syncUser) return {ok:false};
   const branch=syncBranch();
-  if(!branch) return false;
+  if(!branch) return {ok:false};
   try{
+    const {data:row,error:selErr}=await sb().from("branch_configs").select("*").eq("branch",branch).maybeSingle();
+    if(selErr) throw selErr;
+    let merged=false;
+    if(row){
+      const remoteTs=Date.parse(row.updated_at)||0;
+      if(remoteTs>num(S.cfgBaseTs)&&stableStr(row.config)!==stableStr(S.cfg)){
+        let base=null;
+        try{ base=S.cfgPendingBase?JSON.parse(S.cfgPendingBase):null; }catch(e){}
+        S.cfg=mergeCfg(row.config,S.cfg,base);
+        compatCfg();
+        merged=true;
+      }
+    }
     const now=new Date().toISOString();
     const {error}=await sb().from("branch_configs").upsert({
       branch:branch,
@@ -3209,19 +3264,31 @@ async function syncPushConfig(){
       updated_at:now
     },{onConflict:"branch"});
     if(error) throw error;
-    S.cfgTs=Date.now(); save();
+    S.cfgPending=false; S.cfgPendingBase=null; S.cfgDirty=false;
+    S.cfgTs=Date.now(); S.cfgBaseTs=Date.parse(now);
+    if(ui.view==="config") setCfgBaseline();
+    save();
     syncStatus="online"; renderSyncStatus();
-    return true;
+    if(merged&&ui.view==="config") renderConfig();
+    return {ok:true,merged:merged};
   }catch(e){
     syncStatus="offline"; renderSyncStatus();
     console.warn("sync cfg push",e);
-    return false;
+    save();
+    return {ok:false};
   }
+}
+async function syncPushConfig(){
+  const res=await pushCfgChecked();
+  return !!(res&&res.ok);
 }
 function applyRemoteConfig(row){
   S.cfg=row.config;
-  S.cfgTs=Date.parse(row.updated_at)||Date.now();
+  const remoteTs=Date.parse(row.updated_at)||Date.now();
+  S.cfgTs=remoteTs; S.cfgBaseTs=remoteTs;
+  S.cfgPending=false; S.cfgPendingBase=null; S.cfgDirty=false;
   compatCfg();
+  if(ui.view==="config") setCfgBaseline();
   save();
   if(ui.view==="config") renderConfig();
   toast("Configuración actualizada desde tu sucursal");
@@ -3230,14 +3297,24 @@ async function syncPullConfig(){
   if(!syncUser) return;
   const branch=syncBranch();
   if(!branch) return;
+  /* Editando sin guardar: no bajar nada encima; al Guardar se combina y
+     al Descartar se vuelve a bajar. */
+  if(cfgChanged()) return;
+  /* Cambios guardados sin subir (o edición que quedó al cerrar la app):
+     se suben combinando, nunca se pisan con la nube. */
+  if(S.cfgPending||S.cfgDirty){
+    if(!S.cfgPending){ S.cfgPending=true; if(!S.cfgPendingBase) S.cfgPendingBase=cfgBaseline; S.cfgDirty=false; save(); }
+    await pushCfgChecked();
+    return;
+  }
   try{
     const {data:row,error}=await sb().from("branch_configs").select("*").eq("branch",branch).maybeSingle();
     if(error) throw error;
-    if(!row){ await syncPushConfig(); return; }
-    if(stableStr(row.config)===stableStr(S.cfg)) return;
+    if(!row){ S.cfgPending=true; save(); await pushCfgChecked(); return; }
     const remoteTs=Date.parse(row.updated_at)||0;
-    if(remoteTs>num(S.cfgTs)) applyRemoteConfig(row);
-    else await syncPushConfig();
+    if(stableStr(row.config)===stableStr(S.cfg)){ S.cfgBaseTs=remoteTs; save(); return; }
+    if(remoteTs>num(S.cfgBaseTs)) applyRemoteConfig(row);
+    else { S.cfgPending=true; save(); await pushCfgChecked(); }
   }catch(e){ console.warn("sync cfg pull",e); }
 }
 /* Fusiona filas de la nube con el historial local. Devuelve
@@ -3341,8 +3418,11 @@ function syncSubscribe(){
     .on("postgres_changes",{event:"*",schema:"public",table:"branch_configs"},payload=>{
       const row=payload.new;
       if(row&&row.branch===syncBranch()){
+        /* Editando o con cambios pendientes: no pisar lo local; al Guardar
+           se combina con la nube y al Descartar se baja la nueva. */
+        if(cfgChanged()||S.cfgPending||S.cfgDirty) return;
         const remoteTs=Date.parse(row.updated_at)||0;
-        if(remoteTs>num(S.cfgTs)&&stableStr(row.config)!==stableStr(S.cfg)) applyRemoteConfig(row);
+        if(remoteTs>num(S.cfgBaseTs)&&stableStr(row.config)!==stableStr(S.cfg)) applyRemoteConfig(row);
       }
     })
     .on("postgres_changes",{event:"*",schema:"public",table:"inventory_locks"},payload=>{
@@ -3402,11 +3482,15 @@ async function syncSignOut(keepDraft){
   syncStatus="off";
   // Limpiar datos del usuario anterior para que no se mezclen con el nuevo.
   // Excepción: cuando la sesión solo venció por el cambio de día (3 am),
-  // el borrador sin guardar se conserva para reanudarlo al volver a entrar;
-  // el aviso de borrador sale ya después de iniciar sesión.
+  // el borrador sin guardar se conserva para reanudarlo al volver a entrar
+  // (el aviso sale ya después de iniciar sesión) y la configuración con
+  // sus cambios pendientes también, para que no se regresen los valores.
   try{
     const draftGuardado=keepDraft?S.draft:null;
-    S.history=[]; S.draft=draftGuardado; S.cfg=defaultCfg(); S.cfgTs=0;
+    const cfgGuardada=keepDraft?{cfg:S.cfg,cfgTs:S.cfgTs,cfgDirty:S.cfgDirty,cfgPending:S.cfgPending,cfgBaseTs:S.cfgBaseTs,cfgPendingBase:S.cfgPendingBase}:null;
+    S.history=[]; S.draft=draftGuardado;
+    if(cfgGuardada){ S.cfg=cfgGuardada.cfg; S.cfgTs=cfgGuardada.cfgTs; S.cfgDirty=cfgGuardada.cfgDirty; S.cfgPending=cfgGuardada.cfgPending; S.cfgBaseTs=cfgGuardada.cfgBaseTs; S.cfgPendingBase=cfgGuardada.cfgPendingBase; }
+    else { S.cfg=defaultCfg(); S.cfgTs=0; S.cfgDirty=false; S.cfgPending=false; S.cfgBaseTs=0; S.cfgPendingBase=null; }
     /* La guía ya vista y el tamaño de letra son del teléfono, no del
        usuario: se conservan para que no vuelva a salir la guía ni se
        pierda el tamaño al cerrar sesión (también pasa a las 3 am). */
@@ -3811,4 +3895,4 @@ document.getElementById("btn-gate-eye").addEventListener("click",()=>{
   });
 });
 initSync();
-window.QH={get S(){return S;},scrollPos,PRODUCTS,SECTIONS,FLAVORS,flavorsOf,RECIPES,DEFAULT_RECIPES,EXPLOSION_PRODUCTS,partTotal,invTotal,difOf,fmt,defaultCfg,sheetText,show,renderCount,renderSheet,renderHistory,renderConfig,flavorTotal,flavorPartTotal,flavorCellValue,tortillaPerBox,boxesPartTotal,partHasFlavors,bagTypesOf,boxesFlavorPart,partialFlavorPart,partialsOfTypePart,vaciasPart,vaciasTotal,printSheetHtml,renderPrintSheet,exportCfgText,importCfg,shareCfg,cleanCfg,cleanRecipes,recipesOf,explosionTotals,explosionOf,explosionBreakdown,sectionStops,nearestStop,updateThumb,maxScroll,b64encode,b64decode,compatCfg,compatDraftCanelo,normText,applyCfgSearch,hasCapPrintSheet,printSheetNative,FONT_SIZES,applyFontSize,updateCountHeadTop,editHist,draftHasData,migrateCaneloRecord,sbReady,syncStatusText,syncSectionHtml,mergeRemoteRows,syncReconcile,syncPushRecord,syncDeleteRecord,syncSignIn,syncSignOut,initSync,saveToHistory,stableStr,touchCfg,syncPushConfig,syncPullConfig,applyRemoteConfig,syncEmailFromUser,syncUserLabel,syncFetchProfile,applyProfileBranch,withTimeout,fechaLarga,hora12,applyRecipeSearch,applyResumenSearch,exportExcel,exportPdf,showStepOverlay,stepTransition,showDraftResume,migrateNoChicaRecord,compatNoChica,showGuide,closeGuide,showInfoModal,lockAcquire,lockCheckOther,lockRelease,lockVerifyBeforeSave,lockOnRemoteEvent,lockState,lockHeartbeat,refreshHistoryLocks,startEditHist,startNewInventory,deleteHistGuarded,saveToHistoryNow};
+window.QH={get S(){return S;},scrollPos,PRODUCTS,SECTIONS,FLAVORS,flavorsOf,RECIPES,DEFAULT_RECIPES,EXPLOSION_PRODUCTS,partTotal,invTotal,difOf,fmt,defaultCfg,sheetText,show,renderCount,renderSheet,renderHistory,renderConfig,flavorTotal,flavorPartTotal,flavorCellValue,tortillaPerBox,boxesPartTotal,partHasFlavors,bagTypesOf,boxesFlavorPart,partialFlavorPart,partialsOfTypePart,vaciasPart,vaciasTotal,printSheetHtml,renderPrintSheet,exportCfgText,importCfg,shareCfg,cleanCfg,cleanRecipes,recipesOf,explosionTotals,explosionOf,explosionBreakdown,sectionStops,nearestStop,updateThumb,maxScroll,b64encode,b64decode,compatCfg,compatDraftCanelo,normText,applyCfgSearch,hasCapPrintSheet,printSheetNative,FONT_SIZES,applyFontSize,updateCountHeadTop,editHist,draftHasData,migrateCaneloRecord,sbReady,syncStatusText,syncSectionHtml,mergeRemoteRows,syncReconcile,syncPushRecord,syncDeleteRecord,syncSignIn,syncSignOut,initSync,saveToHistory,stableStr,touchCfg,syncPushConfig,syncPullConfig,applyRemoteConfig,commitCfg,pushCfgChecked,mergeCfg,confirmCfgExit,cfgChanged,setCfgBaseline,syncEmailFromUser,syncUserLabel,syncFetchProfile,applyProfileBranch,withTimeout,fechaLarga,hora12,applyRecipeSearch,applyResumenSearch,exportExcel,exportPdf,showStepOverlay,stepTransition,showDraftResume,migrateNoChicaRecord,compatNoChica,showGuide,closeGuide,showInfoModal,lockAcquire,lockCheckOther,lockRelease,lockVerifyBeforeSave,lockOnRemoteEvent,lockState,lockHeartbeat,refreshHistoryLocks,startEditHist,startNewInventory,deleteHistGuarded,saveToHistoryNow};
