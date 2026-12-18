@@ -943,23 +943,50 @@ function printSheetNative(jobName){
    o en el encabezado de cada inventario. */
 function newDraft(){
   const now=new Date();
-  /* Foto de la configuración al empezar el inventario: un cambio de
-     configuración a mitad del conteo no le afecta, porque los totales
-     y los campos se calculan con esta foto, no con la config en vivo. */
+  /* Mientras se cuenta, el borrador usa la configuración en vivo
+     (cfgFor): un cambio en Configuración o en la explosión se refleja
+     en tiempo real en el conteo. La foto (_cfg) se pone al guardar. */
   return {header:{sucursal:"",turno:"",fecha:isoDate(now),hora:hhmm(now),hechoPor:""},parts:{"1":{},"2":{}},kardex:{},flavors:{},dev:{},devmer:{},createdAt:Date.now(),_cfg:JSON.parse(JSON.stringify(S.cfg))};
 }
 function currentRec(){ return ui.histId? S.history.find(h=>h.id===ui.histId)||null : S.draft; }
 
-/* Config con la que se calculan los totales de un inventario: si el
-   registro trae su foto (_cfg, guardada al crearlo), se usa esa para
-   que un cambio de configuración después no mueva los totales de un
-   inventario ya guardado, ni siquiera al editarlo (el inventario es
-   de ese día, con la configuración de ese día). El borrador nuevo,
-   sin foto, siempre usa la configuración en vivo. Sin foto
-   (registros viejos), se usa la configuración en vivo. */
+/* Config con la que se calculan los totales de un inventario.
+   - El borrador en curso (contando o editando) usa la configuración
+     EN VIVO: los cambios de Configuración y de la explosión se
+     reflejan en tiempo real, también los que llegan de otro teléfono
+     de la sucursal (applyRemoteConfig vuelve a dibujar el conteo).
+   - Un inventario ya guardado usa su foto (_cfg, puesta al guardar),
+     para que un cambio posterior no mueva los totales de ese día.
+   - Sin foto (registros viejos), se usa la configuración en vivo. */
 function cfgFor(rec){
+  if(rec&&rec===S.draft) return S.cfg;
   if(rec&&rec._cfg) return rec._cfg;
   return S.cfg;
+}
+/* Al cambiar el método de conteo a mitad de un inventario, lo ya
+   anotado se convierte para que no se pierda: piezas <-> cajas/sueltas
+   (p. ej. refrescos que pasan de Piezas a paquetes: las piezas
+   anotadas quedan como sueltas). Solo toca el borrador en curso. */
+function migrateDraftCfg(){
+  if(!S.draft||!S.draft.parts) return;
+  let changed=false;
+  ["1","2"].forEach(part=>{
+    const pp=S.draft.parts[part]||{};
+    Object.keys(pp).forEach(pid=>{
+      const cfg=S.cfg[pid]; const d=pp[pid];
+      if(!cfg||!d||cfg.group!=="contable"||cfg.weighBag) return;
+      const has=(f)=>d[f]!=null&&d[f]!=="";
+      if(cfg.inPackage){
+        if(has("piezas")&&!has("cajas")&&!has("sueltas")){ d.sueltas=d.piezas; delete d.piezas; changed=true; }
+      }else{
+        if(!has("piezas")&&(has("cajas")||has("sueltas"))){
+          d.piezas=num(d.cajas)*num(cfg.qtyPerPackage)+num(d.sueltas);
+          delete d.cajas; delete d.sueltas; changed=true;
+        }
+      }
+    });
+  });
+  if(changed) save();
 }
 
 /* ============ Cálculos ============ */
@@ -1499,6 +1526,7 @@ function stepTransition(part){
   showStepOverlay(msg,dir);
 }
 function renderCount(){
+  migrateDraftCfg();
   const el=document.getElementById("view-count");
   updateQuickNav();
   if(S.draft){ S.draft._part=ui.part; }
@@ -1964,6 +1992,7 @@ function applyResumenSearch(){
   if(nr) nr.hidden=!(q!==""&&visible===0);
 }
 function renderSheet(){
+  migrateDraftCfg();
   const el=document.getElementById("view-sheet");
   const rec=currentRec();
   if(!rec){
@@ -2141,10 +2170,10 @@ function saveToHistoryNow(){
   /* Foto de la configuración con la que se guarda: los totales de este
      inventario se calculan con ella, así un cambio de configuración
      después (p. ej. el peso de la bolsa de queso) no mueve los totales
-     de un inventario ya guardado. Al editar y volver a guardar, la foto
-     se conserva (el inventario es de ese día, con la configuración de
-     ese día); solo se pone la foto al guardar por primera vez. */
-  if(!rec._cfg) rec._cfg=JSON.parse(JSON.stringify(S.cfg));
+     de un inventario ya guardado. Mientras se contaba se usó la config
+     en vivo, así que la foto es la config del momento de guardar
+     (también al editar y volver a guardar). */
+  rec._cfg=JSON.parse(JSON.stringify(S.cfg));
   /* Editando una hoja del historial: se actualiza el MISMO registro
      (mismo id y misma posición), no se crea uno nuevo. Si el registro
      ya no existe (se borró mientras tanto), se guarda como nuevo. */
@@ -3288,9 +3317,14 @@ function applyRemoteConfig(row){
   S.cfgTs=remoteTs; S.cfgBaseTs=remoteTs;
   S.cfgPending=false; S.cfgPendingBase=null; S.cfgDirty=false;
   compatCfg();
+  migrateDraftCfg();
   if(ui.view==="config") setCfgBaseline();
   save();
   if(ui.view==="config") renderConfig();
+  /* Tiempo real: si está contando, el conteo se vuelve a dibujar con
+     la configuración que acaba de llegar de otro teléfono. */
+  else if(ui.view==="count"&&S.draft) renderCount();
+  else if(ui.view==="sheet"&&S.draft&&!ui.histId) renderSheet();
   toast("Configuración actualizada desde tu sucursal");
 }
 async function syncPullConfig(){
@@ -3895,4 +3929,4 @@ document.getElementById("btn-gate-eye").addEventListener("click",()=>{
   });
 });
 initSync();
-window.QH={get S(){return S;},scrollPos,PRODUCTS,SECTIONS,FLAVORS,flavorsOf,RECIPES,DEFAULT_RECIPES,EXPLOSION_PRODUCTS,partTotal,invTotal,difOf,fmt,defaultCfg,sheetText,show,renderCount,renderSheet,renderHistory,renderConfig,flavorTotal,flavorPartTotal,flavorCellValue,tortillaPerBox,boxesPartTotal,partHasFlavors,bagTypesOf,boxesFlavorPart,partialFlavorPart,partialsOfTypePart,vaciasPart,vaciasTotal,printSheetHtml,renderPrintSheet,exportCfgText,importCfg,shareCfg,cleanCfg,cleanRecipes,recipesOf,explosionTotals,explosionOf,explosionBreakdown,sectionStops,nearestStop,updateThumb,maxScroll,b64encode,b64decode,compatCfg,compatDraftCanelo,normText,applyCfgSearch,hasCapPrintSheet,printSheetNative,FONT_SIZES,applyFontSize,updateCountHeadTop,editHist,draftHasData,migrateCaneloRecord,sbReady,syncStatusText,syncSectionHtml,mergeRemoteRows,syncReconcile,syncPushRecord,syncDeleteRecord,syncSignIn,syncSignOut,initSync,saveToHistory,stableStr,touchCfg,syncPushConfig,syncPullConfig,applyRemoteConfig,commitCfg,pushCfgChecked,mergeCfg,confirmCfgExit,cfgChanged,setCfgBaseline,syncEmailFromUser,syncUserLabel,syncFetchProfile,applyProfileBranch,withTimeout,fechaLarga,hora12,applyRecipeSearch,applyResumenSearch,exportExcel,exportPdf,showStepOverlay,stepTransition,showDraftResume,migrateNoChicaRecord,compatNoChica,showGuide,closeGuide,showInfoModal,lockAcquire,lockCheckOther,lockRelease,lockVerifyBeforeSave,lockOnRemoteEvent,lockState,lockHeartbeat,refreshHistoryLocks,startEditHist,startNewInventory,deleteHistGuarded,saveToHistoryNow};
+window.QH={get S(){return S;},migrateDraftCfg,cfgFor,scrollPos,PRODUCTS,SECTIONS,FLAVORS,flavorsOf,RECIPES,DEFAULT_RECIPES,EXPLOSION_PRODUCTS,partTotal,invTotal,difOf,fmt,defaultCfg,sheetText,show,renderCount,renderSheet,renderHistory,renderConfig,flavorTotal,flavorPartTotal,flavorCellValue,tortillaPerBox,boxesPartTotal,partHasFlavors,bagTypesOf,boxesFlavorPart,partialFlavorPart,partialsOfTypePart,vaciasPart,vaciasTotal,printSheetHtml,renderPrintSheet,exportCfgText,importCfg,shareCfg,cleanCfg,cleanRecipes,recipesOf,explosionTotals,explosionOf,explosionBreakdown,sectionStops,nearestStop,updateThumb,maxScroll,b64encode,b64decode,compatCfg,compatDraftCanelo,normText,applyCfgSearch,hasCapPrintSheet,printSheetNative,FONT_SIZES,applyFontSize,updateCountHeadTop,editHist,draftHasData,migrateCaneloRecord,sbReady,syncStatusText,syncSectionHtml,mergeRemoteRows,syncReconcile,syncPushRecord,syncDeleteRecord,syncSignIn,syncSignOut,initSync,saveToHistory,stableStr,touchCfg,syncPushConfig,syncPullConfig,applyRemoteConfig,commitCfg,pushCfgChecked,mergeCfg,confirmCfgExit,cfgChanged,setCfgBaseline,syncEmailFromUser,syncUserLabel,syncFetchProfile,applyProfileBranch,withTimeout,fechaLarga,hora12,applyRecipeSearch,applyResumenSearch,exportExcel,exportPdf,showStepOverlay,stepTransition,showDraftResume,migrateNoChicaRecord,compatNoChica,showGuide,closeGuide,showInfoModal,lockAcquire,lockCheckOther,lockRelease,lockVerifyBeforeSave,lockOnRemoteEvent,lockState,lockHeartbeat,refreshHistoryLocks,startEditHist,startNewInventory,deleteHistGuarded,saveToHistoryNow};
