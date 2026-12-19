@@ -1828,7 +1828,7 @@ function renderConfirmacion(){
     +'<label class="f">Fecha</label><input type="date" id="c-fecha" value="'+esc(hdr.fecha||isoDate(new Date()))+'">'
     +'<label class="f">Hora</label><input type="time" id="c-hora" value="'+esc(hdr.hora||hhmm(new Date()))+'">'
     +'<label class="f">Hecho por</label><input type="text" id="c-hechopor" placeholder="Ej. Juan" value="'+esc(hdr.hechoPor||"")+'">'
-    +'<p class="note">La sucursal y el turno vienen de tu cuenta y no se cambian aquí. Los datos se guardan al darle Guardar en el historial.</p></div>'
+    +'<p class="note">La sucursal y el turno vienen de tu cuenta y no se cambian aquí. La fecha, la hora y el Hecho por se guardan solos al escribirlos.</p></div>'
     +'<button class="btn primary" id="btn-view-sheet-confirm">💾 '+(S.draft&&S.draft._editId?'Guardar cambios':'Guardar en el historial')+'</button>'
     +'<button class="btn secondary" id="btn-back-kardex">← Volver a Kardex</button>';
   el.innerHTML=h;
@@ -2051,7 +2051,11 @@ function renderSheet(){
   const sh=document.getElementById("btn-save-history");
   if(sh) sh.addEventListener("click",()=>{
     const isEdit=!!(S.draft&&S.draft._editId);
-    showConfirmModal(isEdit?"Guardar cambios":"Guardar en historial", isEdit?"¿Guardar los cambios en este inventario?":"¿Guardar este inventario en el historial?", saveToHistory);
+    const go=()=>showConfirmModal(isEdit?"Guardar cambios":"Guardar en historial", isEdit?"¿Guardar los cambios en este inventario?":"¿Guardar este inventario en el historial?", saveToHistory);
+    /* Mismo aviso de pasos sin realizar que en el paso Final, para
+       que guardar desde la Hoja no se salte la advertencia. */
+    const miss=S.draft?missingSteps(S.draft):[];
+    if(miss.length) showStepWarning(miss,go); else go();
   });
   const ce=document.getElementById("btn-cancel-edit");
   if(ce) ce.addEventListener("click",()=>{
