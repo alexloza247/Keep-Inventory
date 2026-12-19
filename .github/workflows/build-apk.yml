@@ -48,7 +48,7 @@ jobs:
           if [ -d "build" ]; then cp -r build/* www/ 2>/dev/null || true; fi
           if [ -f "index.html" ]; then cp index.html www/ 2>/dev/null || true; fi
           if [ -f "styles.css" ]; then cp styles.css www/ 2>/dev/null || true; fi
-          if [ -f "app.js" ]; then cp app.js www/ 2>/dev/null || true; fi
+          if [ -d "js" ]; then cp -r js www/ 2>/dev/null || true; fi
           if [ ! -f "www/index.html" ]; then echo "Aluna Inventory" > www/index.html; fi
 
       - name: Prepare app icon (logo Aluna)
