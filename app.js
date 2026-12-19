@@ -1853,6 +1853,15 @@ function renderConfirmacion(){
   updateThumb();
 }
 document.getElementById("view-count").addEventListener("input",e=>{
+  /* Paso Final: fecha, hora y Hecho por se guardan al escribir,
+     para que no se pierdan si se cambia de paso sin guardar. */
+  if(S.draft&&(e.target.id==="c-fecha"||e.target.id==="c-hora"||e.target.id==="c-hechopor")){
+    if(e.target.id==="c-fecha"&&e.target.value) S.draft.header.fecha=e.target.value;
+    if(e.target.id==="c-hora"&&e.target.value) S.draft.header.hora=e.target.value;
+    if(e.target.id==="c-hechopor"){ S.draft.header.hechoPor=e.target.value.trim(); S.prefs.hechoPor=S.draft.header.hechoPor; }
+    save();
+    return;
+  }
   const kinp=e.target.closest("input[data-kardex]");
   if(kinp&&S.draft){
     if(!S.draft.kardex) S.draft.kardex={};
