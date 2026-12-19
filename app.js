@@ -1828,26 +1828,24 @@ function renderConfirmacion(){
     +'<label class="f">Fecha</label><input type="date" id="c-fecha" value="'+esc(hdr.fecha||isoDate(new Date()))+'">'
     +'<label class="f">Hora</label><input type="time" id="c-hora" value="'+esc(hdr.hora||hhmm(new Date()))+'">'
     +'<label class="f">Hecho por</label><input type="text" id="c-hechopor" placeholder="Ej. Juan" value="'+esc(hdr.hechoPor||"")+'">'
-    +'<button class="btn primary" id="btn-save-confirm">Guardar cambios</button>'
-    +'<p class="note">La sucursal y el turno vienen de tu cuenta y no se cambian aquí.</p></div>'
-    +'<button class="btn primary" id="btn-view-sheet-confirm">Ver hoja final →</button>'
+    +'<p class="note">La sucursal y el turno vienen de tu cuenta y no se cambian aquí. Los datos se guardan al darle Guardar en el historial.</p></div>'
+    +'<button class="btn primary" id="btn-view-sheet-confirm">💾 '+(S.draft&&S.draft._editId?'Guardar cambios':'Guardar en el historial')+'</button>'
     +'<button class="btn secondary" id="btn-back-kardex">← Volver a Kardex</button>';
   el.innerHTML=h;
   updateCountHeadTop();
   el.querySelectorAll(".parttabs button").forEach(b=>b.addEventListener("click",()=>{const np=parseInt(b.dataset.part,10);if(np!==ui.part){ui.part=np;renderCount();stepAnim();stepTransition(np);}}));
-  document.getElementById("btn-save-confirm").addEventListener("click",()=>{
-    showConfirmModal("Guardar cambios","¿Guardar los cambios de fecha, hora y quién hizo el inventario?",()=>{
-      S.draft.header.fecha=document.getElementById("c-fecha").value||isoDate(new Date());
-      S.draft.header.hora=document.getElementById("c-hora").value||hhmm(new Date());
-      const hp=document.getElementById("c-hechopor").value.trim();
-      S.draft.header.hechoPor=hp;
-      S.prefs.hechoPor=hp;
-      save();
-      toast("Datos guardados");
-    });
-  });
   document.getElementById("btn-view-sheet-confirm").addEventListener("click",()=>{
-    const go=()=>{ui.histId=null;save();show("sheet");};
+    /* Sin botón Guardar cambios: fecha, hora y quién hizo el
+       inventario se guardan al darle Guardar en el historial,
+       que guarda el inventario directo (con su confirmación). */
+    S.draft.header.fecha=document.getElementById("c-fecha").value||isoDate(new Date());
+    S.draft.header.hora=document.getElementById("c-hora").value||hhmm(new Date());
+    const hp=document.getElementById("c-hechopor").value.trim();
+    S.draft.header.hechoPor=hp;
+    S.prefs.hechoPor=hp;
+    save();
+    const isEdit=!!(S.draft&&S.draft._editId);
+    const go=()=>showConfirmModal(isEdit?"Guardar cambios":"Guardar en el historial", isEdit?"¿Guardar los cambios en este inventario?":"¿Guardar este inventario en el historial?", saveToHistory);
     if(miss.length) showStepWarning(miss,go); else go();
   });
   document.getElementById("btn-back-kardex").addEventListener("click",()=>{ui.part=4;renderCount();stepAnim();stepTransition(4);window.scrollTo(0,0);});
